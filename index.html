@@ -1531,6 +1531,31 @@ let _swDiagLast='';
 function _swDiag(m){try{if(m===_swDiagLast)return;_swDiagLast=m;const a=JSON.parse(localStorage.getItem('swDiag')||'[]');a.push(Date.now()+'|'+m);localStorage.setItem('swDiag',JSON.stringify(a.slice(-300)));}catch(_){}}
 function _swSnap(){try{const r=_swReg,c=navigator.serviceWorker&&navigator.serviceWorker.controller;const u=w=>w?(w.scriptURL.replace(location.origin,'')+':'+w.state):'none';return 'page='+APP_VERSION+' reg='+(r?'yes('+r.scope.replace(location.origin,'')+')':'NO')+' controller='+u(c)+' active='+u(r&&r.active)+' waiting='+u(r&&r.waiting)+' installing='+u(r&&r.installing)+' openOverlays='+_overlayStack.length+(_overlayStack.length?'('+_overlayStack.join(',')+')':'');}catch(e){return 'snapshot failed: '+e;}}
 function _swDiagText(){try{const a=JSON.parse(localStorage.getItem('swDiag')||'[]');return a.slice().reverse().map(x=>{const i=x.indexOf('|');return new Date(+x.slice(0,i)).toLocaleString()+'  —  [update] '+x.slice(i+1);}).join('\n');}catch(_){return '';}}
+// v788: DIAGNOSTIC ONLY (changes no behavior). At every update check, also ask the server directly what it is serving for sw.js
+// and index.html - the status, the headers that show which copy and how old (date, age, last-modified, etag, cache-control, cache
+// and server names) and, for sw.js, the version it contains - and write it to the update log, which the uploaded log now includes.
+// Answers: when the phone says 'nothing new', is the server giving it an old copy, or is the new one there and not picked up?
+let _swProbeAt=0;
+async function _swProbe(tag){
+  try{
+    if(Date.now()-_swProbeAt<15000)return;_swProbeAt=Date.now();
+    const c=navigator.connection||{};
+    const hs=r=>['date','age','last-modified','etag','cache-control','x-cache','x-served-by','x-github-request-id','via','content-length','server'].map(k=>{const v=r.headers.get(k);return v?k+'='+v:null;}).filter(Boolean).join(' ');
+    const one=async(label,url,opt,readBody)=>{
+      const t0=Date.now();
+      try{
+        const r=await fetch(url,opt);
+        let ver='';
+        if(readBody){try{const tx=await r.text();const m=tx.match(/const CACHE='([^']+)'/);ver=' | file says '+(m?m[1]:'(no CACHE line found, '+tx.length+' chars)');}catch(e){ver=' | body not read: '+((e&&e.message)||e);}}
+        _swDiag('probe['+tag+'] '+label+': HTTP '+r.status+' in '+(Date.now()-t0)+' ms | '+hs(r)+ver);
+      }catch(e){_swDiag('probe['+tag+'] '+label+': FAILED after '+(Date.now()-t0)+' ms: '+((e&&e.message)||e));}
+    };
+    _swDiag('probe['+tag+'] start | page='+APP_VERSION+' | online='+navigator.onLine+' | connection='+(c.type||'?')+'/'+(c.effectiveType||'?')+' | wifiOnly='+(settings&&settings.wifiOnly?'on':'off'));
+    await one('sw.js (plain, no-store)','/LeeSide/sw.js',{cache:'no-store'},true);
+    await one('sw.js (with ?p=, no-store)','/LeeSide/sw.js?p='+Date.now(),{cache:'no-store'},true);
+    await one('index.html HEAD (no-store)','/LeeSide/index.html',{method:'HEAD',cache:'no-store'},false);
+  }catch(e){}
+}
 let _swDiagCalls=0;
 let _swReg=null; // the active service worker registration, set once navigator.serviceWorker.register() resolves further down - kept as a true top-level global (not nested in that block) since _checkForWaitingUpdate() below needs to read it
 // Whose data is currently stored on this device - deliberately separate from userInfo,
@@ -14395,7 +14420,7 @@ if('serviceWorker' in navigator){
         if(r.installing)r.installing.addEventListener('statechange',function(){_swDiag('worker (at start) -> '+this.state);});
       }catch(_){}
       const _u=r.update(); // force a check for a newer sw.js right now, don't wait for the browser's own heuristics
-      try{_u.then(()=>_swDiag('boot update() ok | '+_swSnap())).catch(e=>_swDiag('update() FAILED: '+e));}catch(_){}
+      try{_u.then(()=>{_swDiag('boot update() ok | '+_swSnap());_swProbe('boot');}).catch(e=>_swDiag('update() FAILED: '+e));}catch(_){}
     })
     .catch(e=>console.warn('SW registration failed:',e));
   // An installed home-screen app can get resumed from the background rather
@@ -14407,7 +14432,7 @@ if('serviceWorker' in navigator){
   // that case too, so reopening the app always re-checks for a newer version,
   // regardless of whether Android gave it a fresh load or just resumed it.
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='visible'&&_swReg){_swDiag('came to front -> update() | '+_swSnap());const _fu=_swReg.update();try{_fu.then(()=>_swDiag('foreground update() ok | '+_swSnap())).catch(e=>_swDiag('foreground update() FAILED: '+e));}catch(_){}}
+    if(document.visibilityState==='visible'&&_swReg){_swDiag('came to front -> update() | '+_swSnap());const _fu=_swReg.update();try{_fu.then(()=>{_swDiag('foreground update() ok | '+_swSnap());_swProbe('foreground');}).catch(e=>_swDiag('foreground update() FAILED: '+e));}catch(_){}}
   });
 }
 </script>
