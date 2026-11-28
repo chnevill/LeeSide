@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v783';
+const APP_VERSION='v784';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7058,6 +7058,23 @@ function _logLocFail(what){
   if(Date.now()-_locLogAt<30000)return;
   _locLogAt=Date.now();
   try{logAuthEvent('location lookup failed: '+what+(document.hidden?' (app hidden)':''));}catch(e){}
+  try{_logLocPerm('after a failed lookup');}catch(e){}
+}
+// v784: DIAGNOSTIC ONLY (changes no behavior). Records what the phone says the location permission for this app is
+// (granted / denied / prompt), whether the app runs as a home-screen app, and logs again whenever that permission changes -
+// so the log shows whether a Settings change took effect. Logged at start-up and after every failed lookup.
+let _locPermStatus=null;
+async function _logLocPerm(tag){
+  try{
+    const sa='standalone='+(navigator.standalone===true)+', displayMode='+((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)?'standalone':'browser');
+    if(!navigator.permissions||!navigator.permissions.query){logAuthEvent('location permission: this browser cannot report it | '+sa+' | '+tag);return;}
+    const st=await navigator.permissions.query({name:'geolocation'});
+    logAuthEvent('location permission: '+st.state+' | '+sa+' | '+tag);
+    if(!_locPermStatus||_locPermStatus!==st){
+      _locPermStatus=st; // kept so the browser does not drop the listener
+      st.addEventListener('change',()=>{try{logAuthEvent('location permission changed to '+st.state+(document.hidden?' (app hidden)':''));}catch(e){}});
+    }
+  }catch(e){try{logAuthEvent('location permission: could not be read ('+((e&&e.message)||e)+') | '+tag);}catch(_){}}
 }
 // v724: DIAGNOSTIC ONLY (changes no behavior). Records what the phone hands the app on each location lookup - how accurate,
 // how old the fix is, and the Data Saver state - in the Sign-in log (at most one entry per 5 s, coordinates rounded to ~100 m),
@@ -14303,6 +14320,7 @@ function showConfirm(msg, okLabel, okStyle, cancelLabel){
 if('serviceWorker' in navigator){
   let _swRefreshing=false;
   _swDiag('boot '+APP_VERSION+' standalone='+(navigator.standalone===true)+' controller='+(navigator.serviceWorker.controller?'yes':'NO'));
+  try{_logLocPerm('at start-up');}catch(e){}
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     _swDiag('controllerchange fired | '+_swSnap());
     if(_swRefreshing)return;
