@@ -23,7 +23,7 @@
    (rt-android.txt in the log repo). Every piece is wrapped so a failure here can never break the app. */
 (function(){
 'use strict';
-var RT_VERSION='v775', EP_MS=360000, CAP_LINES=1800, KEEP_EPISODES=3, LS_KEY='leeside_rtTrace';
+var RT_VERSION='v778', EP_MS=360000, CAP_LINES=1800, KEEP_EPISODES=3, LS_KEY='leeside_rtTrace';
 var PO=performance.now.bind(performance), Dn=Date.now;
 var _of=window.fetch?window.fetch.bind(window):null;
 var _ost=window.setTimeout.bind(window), _osi=window.setInterval.bind(window), _ocl=window.clearInterval.bind(window);
@@ -96,7 +96,7 @@ function snap(why){
 function startEpisode(label,extra){
   try{
     if(ep)endEpisode('a new episode started');
-    ep={label:label,t0:PO(),at:new Date().toISOString(),lines:[],counts:{},over:{},timers:{},upl:0,timersAll:{}};
+    ep={label:label,t0:PO(),at:new Date().toISOString(),lines:[],counts:{},over:{},timers:{},upl:0,timersAll:{},fc:{n:0,ok:0,fail:0,slowest:0,slow8:0,firstOk:null,lastDone:null,errs:{}}};
     apiOkInEp=false;probeN=0;
     rt('ep','START '+label+' | '+new Date().toLocaleString()+' | wasDiscarded='+!!document.wasDiscarded+' | '+RT_VERSION);
     if(extra)rt('ep',extra);
@@ -106,6 +106,7 @@ function startEpisode(label,extra){
     [30,90,180,300].forEach(function(s){_ost((function(e,s){return function(){if(ep===e)probes('control',s);};})(ep,s),s*1000);});
     _ost((function(e){return function(){if(ep===e)probes('control',1);};})(ep),1200);
     scheduleApiProbes(ep);
+    [25,90].forEach(function(s){_ost((function(e){return function(){if(ep===e){sumSet(e);upSum();}};})(ep),s*1000);}); // v778: summary line written early too, in case the app is closed before the window ends
     [45,120,240].forEach(function(s){_ost((function(e){return function(){if(ep===e)persist(true);};})(ep),s*1000);});
     ep.end=_ost((function(e){return function(){if(ep===e)endEpisode('window over ('+EP_MS/1000+' s)');};})(ep),EP_MS);
     startRaf(ep);
@@ -118,18 +119,62 @@ function endEpisode(why){
     var o=ep.over,s=[];for(var k in o)s.push(k+'='+o[k]);
     if(s.length)ep.lines.push('(lines left out because of per-kind limits: '+s.join(', ')+')');
     ep.lines.push(ts()+' ep END '+why);
-    ep.ended=true;done.push(slim(ep));ep=null;
+    sumSet(ep);ep.ended=true;done.push(slim(ep));ep=null;
     while(done.length>KEEP_EPISODES)done.shift();
     persist(true);
   }catch(e){}
 }
 function slim(e){return {label:e.label,at:e.at,lines:e.lines};}
+/* ---------- v778: one-line summary per return/start, kept for days (the detailed trace keeps only the last few) ---------- */
+var SUM_KEY='leeside_rtSum', SUM_MAX=600, sums=[];
+try{var _ps=JSON.parse(localStorage.getItem(SUM_KEY)||'[]');if(Array.isArray(_ps))sums=_ps.slice(-SUM_MAX);}catch(e){}
+function pad2(n){return (n<10?'0':'')+n;}
+function lt(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());}
+function sumLine(e,final){
+  var f=e.fc,age=(PO()-e.t0)/1000,pend=f.n-f.ok-f.fail,verdict;
+  if(f.n===0)verdict='NO FORECAST ASKED';
+  else if(f.fail>0||f.slow8>0||(pend>0&&age>=20&&final!==false)||(pend>0&&age>=20))verdict='STALL';
+  else if(pend>0)verdict='WAITING';
+  else verdict='GOOD';
+  var errs=[];for(var k in f.errs)errs.push(k+' x'+f.errs[k]);
+  return lt(new Date(e.at))+' | '+e.label+' | forecast asked '+f.n+', ok '+f.ok+', failed '+f.fail+', still waiting '+pend+
+    ' | slowest '+f.slowest.toFixed(1)+' s, requests over 8 s: '+f.slow8+' | first ok '+(f.firstOk===null?'never':'+'+f.firstOk.toFixed(1)+' s')+
+    ', last reply '+(f.lastDone===null?'none':'+'+f.lastDone.toFixed(1)+' s')+(errs.length?' | errors: '+errs.join(', '):'')+
+    ' | seen for '+Math.round(age)+' s | '+verdict+' | '+RT_VERSION;
+}
+function sumSet(e){
+  try{
+    var l=sumLine(e),i=-1;for(var j=sums.length-1;j>=0&&j>=sums.length-6;j--)if(sums[j].k===e.at){i=j;break;}
+    if(i>=0)sums[i].l=l;else sums.push({k:e.at,l:l});
+    while(sums.length>SUM_MAX)sums.shift();
+    try{localStorage.setItem(SUM_KEY,JSON.stringify(sums));}catch(x){}
+  }catch(x){}
+}
+var sBusy=false,sSha=null;
+function upSum(){
+  var t=tok();if(!t||sBusy||!_of||!sums.length)return;
+  sBusy=true;
+  try{
+    var txt='LeeSide RETURN SUMMARY | '+RT_VERSION+' | sent '+new Date().toISOString()+' | '+navigator.userAgent+'\nOne line per app start or return. GOOD = every forecast request answered fast. STALL = a request failed or took 8 s or more, or some were still unanswered after 20 s. Times are the phone\'s local time. +N s = seconds after the return.\n\n'+sums.map(function(x){return x.l;}).join('\n')+'\n';
+    var b64=btoa(unescape(encodeURIComponent(txt)));
+    var url='https://api.github.com/repos/chnevill/leeside-logs/contents/rtsum-'+(/Android/i.test(navigator.userAgent)?'android':'iphone')+'.txt';
+    var hdr={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
+    var call=function(u,o){var ac=new AbortController();var tm=_ost(function(){ac.abort();},20000);return _of(u,Object.assign({},o,{signal:ac.signal})).then(function(r){clearTimeout(tm);return r;},function(er){clearTimeout(tm);throw er;});};
+    var put=function(){return call(url,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr),body:JSON.stringify(Object.assign({message:'rtsum '+new Date().toISOString(),content:b64},sSha?{sha:sSha}:{}))});};
+    var go=sSha?Promise.resolve():call(url,{headers:hdr}).then(function(g){if(g.ok)return g.json().then(function(j){sSha=j.sha;});if(g.status!==404)throw new Error('HTTP '+g.status);});
+    go.then(put).then(function(r){
+      if(r.status===409||r.status===422){return call(url,{headers:hdr}).then(function(g){return g.json();}).then(function(j){sSha=j.sha;return put();});}
+      return r;
+    }).then(function(r){if(r.ok)return r.json().then(function(j){sSha=(j.content&&j.content.sha)||null;});sSha=null;}).catch(function(){sSha=null;}).then(function(){sBusy=false;});
+  }catch(x){sBusy=false;}
+}
 function persist(upload){
   try{
+    if(ep)sumSet(ep);
     var all=done.slice();if(ep)all.push(slim(ep));
     var j=JSON.stringify(all);
     try{localStorage.setItem(LS_KEY,j);localStorage.setItem(LS_KEY+'_pending',upload?'1':(localStorage.getItem(LS_KEY+'_pending')||'1'));}catch(e){}
-    if(upload)upload_now(all);
+    if(upload){upload_now(all);upSum();}
   }catch(e){}
 }
 /* ---------- upload (own file; same token the remote log already uses) ---------- */
@@ -168,14 +213,17 @@ if(_of){
       var any=anyLast?((t-anyLast)/1000).toFixed(1)+'s':'n/a';
       var sameHost=0;for(var k in inflight)if(inflight[k].h===h)sameHost++;
       inflight[id]={h:h,t:t,u:shortUrl(u)};anyLast=t;
+      var isFc=/api\.open-meteo\.com\/v1\/forecast/.test(u), fe=isFc?ep:null; if(fe)fe.fc.n++;
       rt('fetch','#'+id+' START '+((init&&init.method)||'GET')+' '+shortUrl(u)+' | by '+caller()+' | host idle before this: '+idle+' | any request idle: '+any+' | same host in flight: '+sameHost+' | vis='+document.visibilityState);
       var chk=[15,30,60,120,240].map(function(s){return _ost(function(){if(inflight[id])rt('fetch','#'+id+' STILL WAITING after '+s+' s (no reply yet) '+h);},s*1000);});
       p.then(function(r){
         var ms=((PO()-t)/1000).toFixed(2);delete inflight[id];hostLast[h]=PO();hostOk[h]=PO();chk.forEach(clearTimeout);
         if(/api\.open-meteo\.com\/v1\/forecast/.test(u)&&r.ok)apiOkInEp=true;
+        if(fe){var q=fe.fc,sec=(PO()-t)/1000,rel=(PO()-fe.t0)/1000;if(r.ok){q.ok++;if(q.firstOk===null)q.firstOk=rel;}else{q.fail++;q.errs['HTTP '+r.status]=(q.errs['HTTP '+r.status]||0)+1;}if(sec>q.slowest)q.slowest=sec;if(sec>=8)q.slow8++;q.lastDone=rel;}
         rt('fetch','#'+id+' REPLY HTTP '+r.status+' after '+ms+' s '+h);
       },function(e){
         var ms=((PO()-t)/1000).toFixed(2);delete inflight[id];hostLast[h]=PO();chk.forEach(clearTimeout);
+        if(fe){var q=fe.fc,sec=(PO()-t)/1000,rel=(PO()-fe.t0)/1000,nm=(e&&e.name)||'error';q.fail++;q.errs[nm]=(q.errs[nm]||0)+1;if(sec>q.slowest)q.slowest=sec;if(sec>=8)q.slow8++;q.lastDone=rel;}
         rt('fetch','#'+id+' FAILED '+((e&&e.name)||'error')+' '+((e&&e.message)||'')+' after '+ms+' s '+h);
       });
     }catch(e){}
@@ -1456,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v777';
+const APP_VERSION='v778';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
