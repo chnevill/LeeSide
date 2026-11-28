@@ -8583,7 +8583,8 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   sectNote.style.cssText='display:none;position:absolute;top:62px;left:56px;right:70px;z-index:1000;pointer-events:none;background:rgba(255,255,255,.93);border:1px solid rgba(0,0,0,0.15);border-radius:10px;padding:6px 10px;color:#1a2a3a;font-size:11px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.3)';
   document.getElementById('siteMapWrapper').appendChild(sectNote);
   const sectRenderNote=()=>{
-    let l=['<b>FAA VFR Sectional</b> · '+(_sectSubject?('FAA service says: “'+_sectSubject.replace(/</g,'&lt;')+'”'):'edition date not available (offline, or the FAA service did not answer)')];
+    const dm=_sectSubject&&_sectSubject.match(/(\d{2})-(\d{2})-(\d{4})/); // the service text carries MM-DD-YYYY; shown as MM/DD/YYYY
+    let l=['<b>FAA VFR Sectional</b> · '+(dm?('updated '+dm[1]+'/'+dm[2]+'/'+dm[3]):(_sectSubject?_sectSubject.replace(/</g,'&lt;'):'update date not available'))];
     if(map.getZoom()<8)l.push('Zoom in to see the chart (zoom 8 and closer).');
     sectNote.innerHTML=l.join('<br>');
   };
