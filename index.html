@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v782';
+const APP_VERSION='v783';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -12387,6 +12387,26 @@ function wire(){
       }
     }
   });
+  // v783: iPhone only gets Google's sign-in popup from a real tap (every quiet attempt at start-up fails with "popup_failed_to_open",
+  // every tap on the banner works - see the iPhone log). So when the sign-in has lapsed and the banner says so, the first real tap
+  // anywhere in the app does what a tap on the banner does. It never shows the sign-in wall on failure (same path as the banner tap),
+  // and it stands aside when offline, while something is open, while a sign-in or sync is already running, or before the 30 s pause is over.
+  let _touchRenewAt=0;
+  document.addEventListener('click',e=>{
+    try{
+      if(!userInfo||!navigator.onLine||_authPopupInFlight||_syncInFlight||_overlayStack.length>0)return;
+      if(accessToken&&Date.now()<_tokenExpiry)return;
+      const sb=document.getElementById('syncBar');
+      if(!sb||e.target.closest&&e.target.closest('#syncBar'))return; // a tap on the banner itself is handled by its own handler
+      if(!sb.classList.contains('offline')||!/^Sign-in needed/.test(sb.textContent||''))return;
+      if(!document.getElementById('signinScreen').classList.contains('hidden'))return;
+      if(Date.now()-_touchRenewAt<30000)return;
+      _touchRenewAt=Date.now();
+      logAuthEvent('touch-to-renew: sign-in had lapsed, first tap starts the reconnect');
+      if(settings.wifiOnly&&!isOnWifi()&&navigator.onLine)pullToSync();
+      else syncFromDrive(0,false,true,'first tap after sign-in lapsed');
+    }catch(err){}
+  },true);
   document.getElementById('siTroubleLink').addEventListener('click',()=>{
     const modal=document.getElementById('confirmModal');
     const msgEl=document.getElementById('confirmMsg');
