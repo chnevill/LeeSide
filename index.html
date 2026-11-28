@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v779';
+const APP_VERSION='v780';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8587,17 +8587,34 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     if(map.getZoom()<8)l.push('Zoom in to see the chart (zoom 8 and closer).');
     sectNote.innerHTML=l.join('<br>');
   };
-  const sectReadService=()=>{
-    try{
+  const sectReadService=async()=>{
+    // v780: read the edition date two ways (the service's JSON, then the service's own page text) and log exactly what came back
+    const info={};
+    const get=async(url,tag)=>{
       const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),8000);
-      fetch(SECT_BASE+'?f=json',{signal:ac.signal}).then(r=>r.ok?r.json():null).then(j=>{
-        clearTimeout(tm);
-        const sub=j&&j.documentInfo&&j.documentInfo.Subject;
-        if(sub){_sectSubject=String(sub);try{localStorage.setItem('leeside_sectionalInfo',JSON.stringify({subject:_sectSubject,at:Date.now()}));}catch(e){}}
-        try{_sfLog('sectional: service says "'+(sub||'(no subject)')+'"');}catch(e){}
-        if(_sectionalLayer)sectRenderNote();
-      }).catch(()=>{clearTimeout(tm);try{_sfLog('sectional: could not read the service date'+(_sectSubject?' (showing the last one read)':''));}catch(e){}if(_sectionalLayer)sectRenderNote();});
-    }catch(e){}
+      try{const r=await fetch(url,{signal:ac.signal});const t=await r.text();info[tag]='HTTP '+r.status+', '+(r.headers.get('content-type')||'no type')+', '+t.length+' chars';return t;}
+      catch(e){info[tag]='failed: '+((e&&e.name)||'error')+' '+((e&&e.message)||'');return null;}
+      finally{clearTimeout(tm);}
+    };
+    try{
+      let sub=null;
+      const jt=await get(SECT_BASE+'?f=json','json');
+      if(jt!==null){
+        try{const j=JSON.parse(jt);info.jsonKeys=Object.keys(j).slice(0,30).join(',');
+          if(j.documentInfo){info.docInfoKeys=Object.keys(j.documentInfo).join(',');sub=j.documentInfo.Subject||null;}
+          if(j.error)info.jsonError=JSON.stringify(j.error).slice(0,150);
+        }catch(e){info.jsonNotJson=jt.slice(0,100).replace(/\s+/g,' ');}
+      }
+      if(!sub){
+        const pt=await get(SECT_BASE,'page');
+        if(pt!==null){const m=pt.match(/Subject:\s*([^<\r\n]+)/);if(m)sub=m[1].trim();else info.pageHead=pt.slice(0,100).replace(/\s+/g,' ');}
+      }
+      // one tile, only to log how old the service says it is
+      try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),8000);const r=await fetch(SECT_BASE+'/tile/12/1581/656',{signal:ac.signal});clearTimeout(tm);info.tileHeaders='last-modified='+(r.headers.get('last-modified')||'none')+', etag='+(r.headers.get('etag')||'none')+', age='+(r.headers.get('age')||'none')+', date='+(r.headers.get('date')||'none');}catch(e){info.tileHeaders='failed: '+((e&&e.name)||'error');}
+      if(sub){_sectSubject=String(sub);try{localStorage.setItem('leeside_sectionalInfo',JSON.stringify({subject:_sectSubject,at:Date.now()}));}catch(e){}}
+      try{_sfLog('sectional: date read = '+(sub?'"'+sub+'"':'NONE')+' | '+Object.keys(info).map(k=>k+': '+info[k]).join(' | '));}catch(e){}
+    }catch(e){try{_sfLog('sectional: date read crashed: '+e);}catch(_){}}
+    if(_sectionalLayer)sectRenderNote();
   };
   const sectionalBtn=document.createElement('button');
   sectionalBtn.id='siteMapSectionalBtn';
