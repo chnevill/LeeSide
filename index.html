@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v785';
+const APP_VERSION='v786';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7114,21 +7114,6 @@ function _agoText(t){
   if(m<2)return 'just now';if(m<90)return m+' min ago';
   const h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago';
 }
-// The one-line note above the Sites list when the distances are not from a live position.
-function _renderSiteLocNote(loc){
-  const listEl=document.getElementById('siteNotesCardList');if(!listEl||!listEl.parentNode)return;
-  let el=document.getElementById('siteLocNote');
-  if(loc&&!loc.approx){if(el)el.style.display='none';return;}
-  if(!el){el=document.createElement('div');el.id='siteLocNote';el.style.cssText='margin:0 0 10px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text2);font-size:13px;line-height:1.4';listEl.parentNode.insertBefore(el,listEl);}
-  const why=_locDenied?'Location is turned off for LeeSide on this phone. Turn it on in Settings › Privacy & Security › Location Services.':'No GPS position right now.';
-  const how=' Or press and hold on the Sites map, then tap “Use as my location”.';
-  if(loc&&loc.approx){
-    el.textContent='📍 '+why+' Distances are from '+(loc.source==='chosen'?'the spot you chose':'your last known position')+' ('+_agoText(loc.t)+').'+how;
-  }else{
-    el.textContent='📍 '+why+' Sites are listed A–Z because there is no position to measure from.'+how;
-  }
-  el.style.display='block';
-}
 function getCurrentLocation(force){
   let answered=false;
   const geoPromise=new Promise(resolve=>{
@@ -9185,7 +9170,6 @@ async function renderSiteNotesCardList(force,q='',noFetch=false){
   if(!listEl)return;
   if(!noFetch)_windRecoverN=0; // v749: opening, returning, pulling down: the automatic-retry count starts again
   const loc=await getApproxLocation(force);
-  try{_renderSiteLocNote(loc);}catch(e){}
   // v667: no location this time (slow GPS fix, timeout) - quietly try again a couple of times, the same
   // fresh lookup a pull-down does, instead of leaving "Location unavailable" until the user pulls.
   if(loc&&!loc.approx)_siteLocRetryN=0;
