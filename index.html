@@ -1084,6 +1084,7 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
     <div id="siteMapReadingRow" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);left:50%;transform:translateX(-50%);z-index:1000;display:flex;justify-content:center;pointer-events:none"><div id="siteMapReading" style="display:none;pointer-events:auto;white-space:nowrap;background:#fff;border:1px solid rgba(0,0,0,0.15);border-radius:20px;padding:6px 16px;font-size:13px;color:#4a6080;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div></div>
     <div id="siteMapPinEarthBtn" role="button" aria-label="Open in Google Earth" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Earth<span style="font-size:17px;line-height:1">🌍</span></span></div>
     <div id="siteMapPinDirBtn" role="button" aria-label="Google Maps directions" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Directions<span style="font-size:17px;line-height:1">🧭</span></span></div>
+    <div id="siteMapPinUseBtn" role="button" aria-label="Use as my location" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Use as my location<span style="font-size:17px;line-height:1">📍</span></span></div>
   </div>
 </div>
 </div>
@@ -1504,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v784';
+const APP_VERSION='v785';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -6573,7 +6574,7 @@ async function deleteFlight(){
 // ═══════════════════════════════════════
 async function buildSiteDropdownByDistance(sel){
   const el=document.getElementById('fSiteSelect');if(!el)return null;
-  const loc=await getCurrentLocation(false); // cached is fine here, snappier than forcing a fresh fix
+  const loc=await getApproxLocation(false); // cached is fine here, snappier than forcing a fresh fix
   const sites=Object.keys(siteData);
   const withDist=sites.map(site=>{
     let distKm=null;
@@ -7091,13 +7092,50 @@ function _logLocOk(pos,force){
       +', Data Saver active '+(dataSaverActive()?'yes':'no')+', connection '+(c.type||'?')+(document.hidden?' (app hidden)':''));
   }catch(e){}
 }
+// v785: when the phone gives no position (location blocked in iOS Settings, no GPS fix), the Sites list, the distance
+// pickers and the map's zoom still need somewhere to measure from. getApproxLocation() is the live position if there is one,
+// otherwise the newer of (a) the last real fix this phone gave and (b) a spot chosen on the Sites map ("Use as my location"),
+// marked approx:true. The blue dot, the launch location of a new flight and anything else that must be a real position keep
+// using getCurrentLocation(), which never falls back. Both spots stay on this phone only (not synced).
+let _locDenied=false;
+function _storedLoc(key){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&isFinite(o.lat)&&isFinite(o.lon)&&o.t)return o;}catch(e){}return null;}
+function _fallbackLoc(){
+  const a=_storedLoc('leeside_lastLoc'),b=_storedLoc('leeside_chosenLoc');
+  const pick=(a&&b)?(a.t>=b.t?{...a,source:'last'}:{...b,source:'chosen'}):(a?{...a,source:'last'}:(b?{...b,source:'chosen'}:null));
+  return pick?{lat:pick.lat,lon:pick.lon,approx:true,source:pick.source,t:pick.t}:null;
+}
+async function getApproxLocation(force){
+  const live=await getCurrentLocation(force);
+  if(live)return live;
+  return _fallbackLoc();
+}
+function _agoText(t){
+  const m=Math.max(0,Math.round((Date.now()-t)/60000));
+  if(m<2)return 'just now';if(m<90)return m+' min ago';
+  const h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago';
+}
+// The one-line note above the Sites list when the distances are not from a live position.
+function _renderSiteLocNote(loc){
+  const listEl=document.getElementById('siteNotesCardList');if(!listEl||!listEl.parentNode)return;
+  let el=document.getElementById('siteLocNote');
+  if(loc&&!loc.approx){if(el)el.style.display='none';return;}
+  if(!el){el=document.createElement('div');el.id='siteLocNote';el.style.cssText='margin:0 0 10px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text2);font-size:13px;line-height:1.4';listEl.parentNode.insertBefore(el,listEl);}
+  const why=_locDenied?'Location is turned off for LeeSide on this phone. Turn it on in Settings › Privacy & Security › Location Services.':'No GPS position right now.';
+  const how=' Or press and hold on the Sites map, then tap “Use as my location”.';
+  if(loc&&loc.approx){
+    el.textContent='📍 '+why+' Distances are from '+(loc.source==='chosen'?'the spot you chose':'your last known position')+' ('+_agoText(loc.t)+').'+how;
+  }else{
+    el.textContent='📍 '+why+' Sites are listed A–Z because there is no position to measure from.'+how;
+  }
+  el.style.display='block';
+}
 function getCurrentLocation(force){
   let answered=false;
   const geoPromise=new Promise(resolve=>{
     if(!navigator.geolocation){_logLocFail('no geolocation support');resolve(null);return;}
     navigator.geolocation.getCurrentPosition(
-      pos=>{answered=true;_logLocOk(pos,force);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},
-      err=>{answered=true;_logLocFail('error code '+(err&&err.code)+' ('+({1:'permission denied',2:'position unavailable',3:'timed out'}[err&&err.code]||'unknown')+')'+(err&&err.message?': '+err.message:''));resolve(null);},
+      pos=>{answered=true;_locDenied=false;try{localStorage.setItem('leeside_lastLoc',JSON.stringify({lat:pos.coords.latitude,lon:pos.coords.longitude,t:Date.now()}));}catch(e){}_logLocOk(pos,force);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},
+      err=>{answered=true;if(err&&err.code===1)_locDenied=true;_logLocFail('error code '+(err&&err.code)+' ('+({1:'permission denied',2:'position unavailable',3:'timed out'}[err&&err.code]||'unknown')+')'+(err&&err.message?': '+err.message:''));resolve(null);},
       {timeout:8000,maximumAge:force?0:300000}
     );
   });
@@ -7755,7 +7793,7 @@ function _windParse(j){
 function prefetchSitesWeather(){
   const shown=getShownSites();
   if(!shown.length)return; // nothing to warm, and no reason to prompt for location this early if there's nothing to show it for
-  getCurrentLocation(false).then(loc=>{
+  getApproxLocation(false).then(loc=>{
     if(!loc)return; // same as today - Sites will retry this itself when opened
     // v746: only the nearest SITE_WIND_FIRST sites are warmed; the rest ask when scrolled into view on Sites
     shown.map(({uuid})=>{
@@ -8458,7 +8496,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   const map=L.map('siteMapContainer',{zoomControl:true}); // v734: flick glide back to Leaflet's own defaults (v720's longer glide removed)
   _siteMapInstance=map;
   _siteMapDropPin=null; // a fresh map starts with no dropped pin
-  {for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn']){const _eb=document.getElementById(id);if(_eb)_eb.style.display='none';}}
+  {for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn','siteMapPinUseBtn']){const _eb=document.getElementById(id);if(_eb)_eb.style.display='none';}}
   const siteMapReadingEl=document.getElementById('siteMapReading');
   siteMapReadingEl.style.display='none';
   map.on('move',()=>{
@@ -8708,6 +8746,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     siteMapReadingEl.textContent=`${w.lat.toFixed(6)}, ${w.lng.toFixed(6)}`;
     document.getElementById('siteMapPinEarthBtn').style.display='flex'; // v715
     document.getElementById('siteMapPinDirBtn').style.display='flex'; // v716
+    {const _ub=document.getElementById('siteMapPinUseBtn');if(_ub){_ub.style.display='flex';const _sp=_ub.querySelector('span');if(_sp&&_ub._lbl)_sp.firstChild.nodeValue=_ub._lbl;}} // v785
     if(navigator.vibrate){try{navigator.vibrate(20);}catch(e){}}
   };
   // v715: Earth button next to the dropped pin's coordinates - same Google Earth link as the site detail page
@@ -8723,6 +8762,17 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     if(!_siteMapDropPin)return;
     const ll=_siteMapDropPin.getLatLng();
     openExternalWithDataCheck(null,`https://www.google.com/maps/dir/?api=1&destination=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`,'Google Maps');
+  };
+  // v785: "Use as my location" - the dropped pin becomes the position the Sites list measures from when the phone gives none
+  document.getElementById('siteMapPinUseBtn').onclick=e=>{
+    e.stopPropagation();
+    if(!_siteMapDropPin)return;
+    const ll=_siteMapDropPin.getLatLng();
+    try{localStorage.setItem('leeside_chosenLoc',JSON.stringify({lat:ll.lat,lon:ll.lng,t:Date.now()}));}catch(err){}
+    try{logAuthEvent('location: spot chosen on the map as my location '+ll.lat.toFixed(3)+','+ll.lng.toFixed(3));}catch(err){}
+    const b=document.getElementById('siteMapPinUseBtn'),sp=b.querySelector('span');
+    if(sp&&sp.firstChild){b._lbl=sp.firstChild.nodeValue;sp.firstChild.nodeValue='Saved ✓';setTimeout(()=>{if(sp.firstChild)sp.firstChild.nodeValue=b._lbl;},1500);}
+    try{renderSiteNotesCardList(false,'');}catch(err){}
   };
   // Tapping the readout copies the coordinates (works for a dropped pin and for a coordinate search).
   siteMapReadingEl.style.cursor='pointer';
@@ -8805,7 +8855,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   } else {
     // Try to fit only nearby sites (within 200km) to avoid world-level zoom
     // when sites span continents — falls back to all sites if no location available
-    const loc=await getCurrentLocation(false).catch(()=>null);
+    const loc=await getApproxLocation(false).catch(()=>null);
     let boundsToFit=bounds;
     if(loc){
       const nearby=sitesWithCoords
@@ -8920,7 +8970,7 @@ document.addEventListener('visibilitychange',()=>{ // v681: back in the app afte
   if(document.querySelector('[data-windbarsite]'))refreshAllWindBars();
 });
 let _siteMapDropPin=null; // the pin dropped by a long press on the Sites map, if any
-function clearSiteMapDropPin(){if(_siteMapDropPin){_siteMapDropPin.remove();_siteMapDropPin=null;}for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn']){const b=document.getElementById(id);if(b)b.style.display='none';}}
+function clearSiteMapDropPin(){if(_siteMapDropPin){_siteMapDropPin.remove();_siteMapDropPin=null;}for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn','siteMapPinUseBtn']){const b=document.getElementById(id);if(b)b.style.display='none';}}
 let _siteMapLastView=(()=>{ // {lat,lon,zoom} — remembers where you left the map, persisted per device (never synced), not reset by closing the app
   try{return JSON.parse(localStorage.getItem('leeside_mapLastView'));}catch(e){return null;}
 })();
@@ -9134,10 +9184,11 @@ async function renderSiteNotesCardList(force,q='',noFetch=false){
   const listEl=document.getElementById('siteNotesCardList');
   if(!listEl)return;
   if(!noFetch)_windRecoverN=0; // v749: opening, returning, pulling down: the automatic-retry count starts again
-  const loc=await getCurrentLocation(force);
+  const loc=await getApproxLocation(force);
+  try{_renderSiteLocNote(loc);}catch(e){}
   // v667: no location this time (slow GPS fix, timeout) - quietly try again a couple of times, the same
   // fresh lookup a pull-down does, instead of leaving "Location unavailable" until the user pulls.
-  if(loc)_siteLocRetryN=0;
+  if(loc&&!loc.approx)_siteLocRetryN=0;
   else if(!force&&!q)_scheduleSiteLocRetry();
   const windFilter=parseWindFilter(q);
   if(windFilter){
@@ -11652,7 +11703,7 @@ async function openCoordPicker(targetFieldId='esCoords'){
   if(existingParsed){
     map.setView([existingParsed.lat,existingParsed.lon],15);
   }else{
-    const loc=await getCurrentLocation(false).catch(()=>null);
+    const loc=await getApproxLocation(false).catch(()=>null);
     map.setView(loc?[loc.lat,loc.lon]:[37.7,-122.4],loc?13:5);
   }
   setTimeout(()=>{map.invalidateSize();updateReading();},50); // same late-measurement fix the main map needs, for the same reason
