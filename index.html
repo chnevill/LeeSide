@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v780';
+const APP_VERSION='v781';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8601,7 +8601,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
       const jt=await get(SECT_BASE+'?f=json','json');
       if(jt!==null){
         try{const j=JSON.parse(jt);info.jsonKeys=Object.keys(j).slice(0,30).join(',');
-          if(j.documentInfo){info.docInfoKeys=Object.keys(j.documentInfo).join(',');sub=j.documentInfo.Subject||null;}
+          if(j.documentInfo){info.docInfoKeys=Object.keys(j.documentInfo).join(',');sub=j.documentInfo.subject||j.documentInfo.Subject||null;} // v781: the service's field is lowercase 'subject'
           if(j.error)info.jsonError=JSON.stringify(j.error).slice(0,150);
         }catch(e){info.jsonNotJson=jt.slice(0,100).replace(/\s+/g,' ');}
       }
