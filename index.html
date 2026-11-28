@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v786';
+const APP_VERSION='v787';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7114,8 +7114,21 @@ function _agoText(t){
   if(m<2)return 'just now';if(m<90)return m+' min ago';
   const h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago';
 }
+// v787: DIAGNOSTIC ONLY (changes no behavior). One Sign-in log line for every location request the app makes: which function
+// asked, fresh or cached, whether the app was visible, whether the request came straight from a tap (userActivation), and what
+// the phone said the permission was at that moment. The answer's own log line follows; the time it took is added to it.
+async function _logLocAsk(force,t0,who){
+  try{
+    let perm='unknown';
+    try{if(navigator.permissions&&navigator.permissions.query){perm=(await navigator.permissions.query({name:'geolocation'})).state;}}catch(e){perm='could not be read';}
+    const ua=navigator.userActivation?(navigator.userActivation.isActive?'yes (just tapped)':'no'):'not reported';
+    logAuthEvent('location asked: '+(force?'fresh':'cached ok')+' | by '+who+' | app '+(document.hidden?'HIDDEN':'visible')+' ('+document.visibilityState+') | from a tap: '+ua+' | permission before: '+perm+' | standalone='+(navigator.standalone===true));
+  }catch(e){}
+}
 function getCurrentLocation(force){
   let answered=false;
+  const _t0=Date.now();
+  try{const fr=(new Error().stack||'').split('\n').map(x=>x.trim()).filter(x=>x&&x!=='Error'&&x.indexOf('wrapped')<0&&x.indexOf('getCurrentLocation')<0&&x.indexOf('getApproxLocation')<0);_logLocAsk(force,_t0,((fr[0]||'?')+' <- '+(fr[1]||'?')).slice(0,170));}catch(e){}
   const geoPromise=new Promise(resolve=>{
     if(!navigator.geolocation){_logLocFail('no geolocation support');resolve(null);return;}
     navigator.geolocation.getCurrentPosition(
