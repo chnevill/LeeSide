@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v791';
+const APP_VERSION='v792';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7483,7 +7483,7 @@ function _scheduleWindRecovery(){
 // connection - it is the one thing the logs show clearing it. Every decision is written to the log.
 async function _windStuckReset(){
   try{
-    if(Date.now()-_diagLastOkAt<60000)return false;
+    if(Date.now()-_diagLastOkAt<30000)return false; // v792: 30 s (was 60 s)
     if(!navigator.onLine||document.hidden||_overlayStack.length!==0||_syncInFlight)return false;
     let last=0;try{last=parseInt(localStorage.getItem('leeside_fcResetAt')||'0',10)||0;}catch(_){}
     if(Date.now()-last<15*60*1000){log('forecast stuck: not reloading - already did '+Math.round((Date.now()-last)/60000)+' min ago');return false;}
@@ -7507,7 +7507,7 @@ async function _windRecoverRound(){
     if(!tabEl||!tabEl.classList.contains('active'))return;
     const sinp=document.getElementById('siteSearchInput');
     if(sinp&&sinp.value.trim())return;
-    if(_windRecoverN>=2&&await _windStuckReset())return; // v791
+    if(await _windStuckReset())return; // v791, v792: checked at the FIRST automatic retry round (about 35-40 s after a failure; was after two rounds)
     const todo=[],seen=new Set();let busy=0;
     for(const u of (_siteNoteOrder||[])){
       const c=siteCoordsByUuid[u];
