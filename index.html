@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v793';
+const APP_VERSION='v794';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8294,6 +8294,20 @@ function updateSiteNotesPinnedSub(){
 
 let _leafletLoaded=false;
 let _siteMapInstance=null;
+// v794: Leaflet only re-measures its map when the window's 'resize' event fires. On the iPhone, turning the phone sideways makes
+// the map's box change size slightly AFTER that event, so Leaflet kept the old (narrower) size and only asked for tiles over part of
+// the screen until you panned. Now the map re-measures whenever its own box changes size, whatever the reason.
+// (Reported 11/29 on the iPhone in landscape. Unproven on the phone itself - tested in the lab by changing the box size with the
+// window's resize event switched off.)
+let _siteMapRO=null;
+function _siteMapWatchSize(map){
+  try{
+    if(typeof ResizeObserver==='undefined')return;
+    let t=null;
+    _siteMapRO=new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(()=>{try{if(_siteMapInstance===map)map.invalidateSize({animate:false});}catch(_){}},120);});
+    _siteMapRO.observe(map.getContainer());
+  }catch(_){}
+}
 function loadLeaflet(){
   if(_leafletLoaded)return Promise.resolve();
   return new Promise((resolve,reject)=>{
@@ -8609,6 +8623,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   }
   container.innerHTML='';
   stopMyLocation('map rebuilt');
+  if(_siteMapRO){try{_siteMapRO.disconnect();}catch(_){}_siteMapRO=null;} // v794
   if(_siteMapInstance){_siteMapInstance.remove();_siteMapInstance=null;}
   ['siteMapLayerBtn','siteMapLayerMenu','siteMapSkywaysBtn','siteMapThermalsBtn','siteMapSectionalBtn','siteMapSectionalNote'].forEach(id=>{const el=document.getElementById(id);if(el)el.remove();});
   document.getElementById('siteMapSearchInput').value='';
@@ -8621,6 +8636,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   }
   const map=L.map('siteMapContainer',{zoomControl:true}); // v734: flick glide back to Leaflet's own defaults (v720's longer glide removed)
   _siteMapInstance=map;
+  _siteMapWatchSize(map); // v794
   _siteMapDropPin=null; // a fresh map starts with no dropped pin
   {for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn','siteMapPinUseBtn']){const _eb=document.getElementById(id);if(_eb)_eb.style.display='none';}}
   const siteMapReadingEl=document.getElementById('siteMapReading');
