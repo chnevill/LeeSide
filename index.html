@@ -11487,6 +11487,16 @@ async function esDeleteLaunch(name){
 // view, but is otherwise a separate, self-contained overlay rather than a
 // modification to that already-working screen.
 let _coordPickerInstance=null;
+// v794: same fix as the Sites map (_siteMapWatchSize): re-measure whenever the picker map's own box changes size, e.g. when the phone is turned sideways.
+let _coordPickerRO=null;
+function _coordPickerWatchSize(map){
+  try{
+    if(typeof ResizeObserver==='undefined')return;
+    let t=null;
+    _coordPickerRO=new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(()=>{try{if(_coordPickerInstance===map)map.invalidateSize({animate:false});}catch(_){}},120);});
+    _coordPickerRO.observe(map.getContainer());
+  }catch(_){}
+}
 // Coordinate reader (v641). Accepts coordinates in any common format and always
 // converts straight to decimal degrees; storage/display format never changes.
 // Principle: if there is any doubt about what a number means, REFUSE with a clear
@@ -11725,9 +11735,11 @@ async function openCoordPicker(targetFieldId='esCoords'){
     return;
   }
   container.innerHTML='';
+  if(_coordPickerRO){try{_coordPickerRO.disconnect();}catch(_){}_coordPickerRO=null;} // v794
   if(_coordPickerInstance){_coordPickerInstance.remove();_coordPickerInstance=null;}
   const map=L.map('coordPickerContainer',{zoomControl:true});
   _coordPickerInstance=map;
+  _coordPickerWatchSize(map); // v794
   // Same layer set and iPhone-specific default as the main Sites map view, kept as
   // its own small config here rather than a shared reference — this overlay is
   // deliberately self-contained, not a modification to that already-working screen.
@@ -11928,6 +11940,7 @@ async function openCoordPicker(targetFieldId='esCoords'){
 }
 function closeCoordPicker(){
   document.getElementById('coordPickerOverlay').style.display='none';
+  if(_coordPickerRO){try{_coordPickerRO.disconnect();}catch(_){}_coordPickerRO=null;} // v794
   if(_coordPickerInstance){_coordPickerInstance.remove();_coordPickerInstance=null;}
 }
 // When the coordinates field loses focus, replace whatever was typed/pasted (any format) with
