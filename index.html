@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v794';
+const APP_VERSION='v795';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8777,7 +8777,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   try{const sv=JSON.parse(localStorage.getItem('leeside_sectionalInfo')||'null');if(sv&&sv.subject)_sectSubject=sv.subject;}catch(e){}
   const sectNote=document.createElement('div');
   sectNote.id='siteMapSectionalNote';
-  sectNote.style.cssText='display:none;position:absolute;top:62px;left:56px;right:70px;z-index:1000;pointer-events:none;background:rgba(255,255,255,.93);border:1px solid rgba(0,0,0,0.15);border-radius:10px;padding:6px 10px;color:#1a2a3a;font-size:11px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+  sectNote.style.cssText='display:none;position:absolute;top:62px;left:56px;right:70px;z-index:1000;pointer-events:none;background:rgba(255,255,255,.93);border:1px solid rgba(0,0,0,0.15);border-radius:10px;padding:6px 10px;color:#1a2a3a;font-size:11px;line-height:1.35;-webkit-text-size-adjust:100%;text-size-adjust:100%;box-shadow:0 2px 8px rgba(0,0,0,.3)';
   document.getElementById('siteMapWrapper').appendChild(sectNote);
   const sectRenderNote=()=>{
     const dm=_sectSubject&&_sectSubject.match(/(\d{2})-(\d{2})-(\d{4})/); // the service text carries MM-DD-YYYY; shown as MM/DD/YYYY
