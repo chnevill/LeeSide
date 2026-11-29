@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v792';
+const APP_VERSION='v793';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7712,13 +7712,17 @@ function _windDiag(url,kind){
     _diagAt=now;
     const c=navigator.connection||{};
     const ctx='page '+document.visibilityState+', '+Math.round((now-_fgAt)/1000)+' s since foreground return, '+Math.round(performance.now()/1000)+' s since app start, '+(_diagLastOkAt?Math.round((now-_diagLastOkAt)/1000)+' s since the last forecast reply':'no forecast reply yet this session')+', service worker controls page: '+((navigator.serviceWorker&&navigator.serviceWorker.controller)?'yes':'no')+', online='+navigator.onLine+', connection '+(c.type||'?')+'/'+(c.effectiveType||'?')+' rtt '+(c.rtt==null?'?':c.rtt)+' downlink '+(c.downlink==null?'?':c.downlink);
-    log('diag: forecast stall ('+kind+') - sending 5 test requests. '+ctx+'. Forecast queue: '+_windActive+' running, '+_windQueue.length+' waiting, '+_netOpenInfo());
+    log('diag: forecast stall ('+kind+') - sending 8 test requests. '+ctx+'. Forecast queue: '+_windActive+' running, '+_windQueue.length+' waiting, '+_netOpenInfo());
     Promise.all([
       _diagProbe('github','https://api.github.com/zen',15000),
       _diagProbe('open-meteo second host (geocoding)','https://geocoding-api.open-meteo.com/v1/search?name=Oakland&count=1&format=json',15000), // v762: a different Open-Meteo hostname
       _diagProbe('open-meteo current-only','https://api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.3&current=wind_speed_10m',15000),
       _diagProbe('open-meteo second address (trailing dot)','https://'+WIND_ALT_HOST+'/v1/forecast?latitude=37.8&longitude=-122.3&current=wind_speed_10m',15000), // v764
-      _diagProbe('leeside forecast direct',url,15000)
+      _diagProbe('leeside forecast direct',url,15000),
+      // v793 (logging only): three more Open-Meteo servers, to see whether the hang is only on api.open-meteo.com or on every forecast-type server
+      _diagProbe('open-meteo historical-forecast server','https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.3&start_date='+new Date(Date.now()-86400000).toISOString().slice(0,10)+'&end_date='+new Date(Date.now()-86400000).toISOString().slice(0,10)+'&hourly=wind_speed_10m',15000),
+      _diagProbe('open-meteo ensemble server','https://ensemble-api.open-meteo.com/v1/ensemble?latitude=37.8&longitude=-122.3&hourly=wind_speed_10m&models=icon_seamless&forecast_days=1',15000),
+      _diagProbe('open-meteo air-quality server','https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.8&longitude=-122.3&current=pm10',15000)
     ]).then(r=>{log('diag: '+r.join(' | '));try{_logUploadSoon();}catch(_){}}).catch(()=>{});
   }catch(_){}
 }
