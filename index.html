@@ -1084,7 +1084,6 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
     <div id="siteMapReadingRow" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);left:50%;transform:translateX(-50%);z-index:1000;display:flex;justify-content:center;pointer-events:none"><div id="siteMapReading" style="display:none;pointer-events:auto;white-space:nowrap;background:#fff;border:1px solid rgba(0,0,0,0.15);border-radius:20px;padding:6px 16px;font-size:13px;color:#4a6080;box-shadow:0 2px 8px rgba(0,0,0,.4)"></div></div>
     <div id="siteMapPinEarthBtn" role="button" aria-label="Open in Google Earth" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Earth<span style="font-size:17px;line-height:1">🌍</span></span></div>
     <div id="siteMapPinDirBtn" role="button" aria-label="Google Maps directions" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 100px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Directions<span style="font-size:17px;line-height:1">🧭</span></span></div>
-    <div id="siteMapPinUseBtn" role="button" aria-label="Use as my location" style="display:none;position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);z-index:1000;height:42px;align-items:center;cursor:pointer"><span style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;box-sizing:border-box;border-radius:18px;font-size:13px;font-weight:700;background:#fff;color:#1a2a3a;border:1px solid rgba(0,0,0,0.15);box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:nowrap">Use as my location<span style="font-size:17px;line-height:1">📍</span></span></div>
   </div>
 </div>
 </div>
@@ -1505,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v795';
+const APP_VERSION='v796';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7198,8 +7197,8 @@ let _locDenied=false;
 let _locGood=false; // v790: a real position came back at least once in this app session
 function _storedLoc(key){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&isFinite(o.lat)&&isFinite(o.lon)&&o.t)return o;}catch(e){}return null;}
 function _fallbackLoc(){
-  const a=_storedLoc('leeside_lastLoc'),b=_storedLoc('leeside_chosenLoc');
-  const pick=(a&&b)?(a.t>=b.t?{...a,source:'last'}:{...b,source:'chosen'}):(a?{...a,source:'last'}:(b?{...b,source:'chosen'}:null));
+  const a=_storedLoc('leeside_lastLoc'); // v796: the map's "Use as my location" button is gone, so a spot saved by it is ignored
+  const pick=a?{...a,source:'last'}:null;
   return pick?{lat:pick.lat,lon:pick.lon,approx:true,source:pick.source,t:pick.t}:null;
 }
 async function getApproxLocation(force){
@@ -8638,7 +8637,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   _siteMapInstance=map;
   _siteMapWatchSize(map); // v794
   _siteMapDropPin=null; // a fresh map starts with no dropped pin
-  {for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn','siteMapPinUseBtn']){const _eb=document.getElementById(id);if(_eb)_eb.style.display='none';}}
+  {for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn']){const _eb=document.getElementById(id);if(_eb)_eb.style.display='none';}}
   const siteMapReadingEl=document.getElementById('siteMapReading');
   siteMapReadingEl.style.display='none';
   map.on('move',()=>{
@@ -8888,7 +8887,6 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     siteMapReadingEl.textContent=`${w.lat.toFixed(6)}, ${w.lng.toFixed(6)}`;
     document.getElementById('siteMapPinEarthBtn').style.display='flex'; // v715
     document.getElementById('siteMapPinDirBtn').style.display='flex'; // v716
-    {const _ub=document.getElementById('siteMapPinUseBtn');if(_ub){_ub.style.display='flex';const _sp=_ub.querySelector('span');if(_sp&&_ub._lbl)_sp.firstChild.nodeValue=_ub._lbl;}} // v785
     if(navigator.vibrate){try{navigator.vibrate(20);}catch(e){}}
   };
   // v715: Earth button next to the dropped pin's coordinates - same Google Earth link as the site detail page
@@ -8904,17 +8902,6 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     if(!_siteMapDropPin)return;
     const ll=_siteMapDropPin.getLatLng();
     openExternalWithDataCheck(null,`https://www.google.com/maps/dir/?api=1&destination=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`,'Google Maps');
-  };
-  // v785: "Use as my location" - the dropped pin becomes the position the Sites list measures from when the phone gives none
-  document.getElementById('siteMapPinUseBtn').onclick=e=>{
-    e.stopPropagation();
-    if(!_siteMapDropPin)return;
-    const ll=_siteMapDropPin.getLatLng();
-    try{localStorage.setItem('leeside_chosenLoc',JSON.stringify({lat:ll.lat,lon:ll.lng,t:Date.now()}));}catch(err){}
-    try{logAuthEvent('location: spot chosen on the map as my location '+ll.lat.toFixed(3)+','+ll.lng.toFixed(3));}catch(err){}
-    const b=document.getElementById('siteMapPinUseBtn'),sp=b.querySelector('span');
-    if(sp&&sp.firstChild){b._lbl=sp.firstChild.nodeValue;sp.firstChild.nodeValue='Saved ✓';setTimeout(()=>{if(sp.firstChild)sp.firstChild.nodeValue=b._lbl;},1500);}
-    try{renderSiteNotesCardList(false,'');}catch(err){}
   };
   // Tapping the readout copies the coordinates (works for a dropped pin and for a coordinate search).
   siteMapReadingEl.style.cursor='pointer';
@@ -9112,7 +9099,7 @@ document.addEventListener('visibilitychange',()=>{ // v681: back in the app afte
   if(document.querySelector('[data-windbarsite]'))refreshAllWindBars();
 });
 let _siteMapDropPin=null; // the pin dropped by a long press on the Sites map, if any
-function clearSiteMapDropPin(){if(_siteMapDropPin){_siteMapDropPin.remove();_siteMapDropPin=null;}for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn','siteMapPinUseBtn']){const b=document.getElementById(id);if(b)b.style.display='none';}}
+function clearSiteMapDropPin(){if(_siteMapDropPin){_siteMapDropPin.remove();_siteMapDropPin=null;}for(const id of ['siteMapPinEarthBtn','siteMapPinDirBtn']){const b=document.getElementById(id);if(b)b.style.display='none';}}
 let _siteMapLastView=(()=>{ // {lat,lon,zoom} — remembers where you left the map, persisted per device (never synced), not reset by closing the app
   try{return JSON.parse(localStorage.getItem('leeside_mapLastView'));}catch(e){return null;}
 })();
