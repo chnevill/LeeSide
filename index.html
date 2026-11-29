@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v789';
+const APP_VERSION='v790';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7195,6 +7195,7 @@ function _logLocOk(pos,force){
 // marked approx:true. The blue dot, the launch location of a new flight and anything else that must be a real position keep
 // using getCurrentLocation(), which never falls back. Both spots stay on this phone only (not synced).
 let _locDenied=false;
+let _locGood=false; // v790: a real position came back at least once in this app session
 function _storedLoc(key){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&isFinite(o.lat)&&isFinite(o.lon)&&o.t)return o;}catch(e){}return null;}
 function _fallbackLoc(){
   const a=_storedLoc('leeside_lastLoc'),b=_storedLoc('leeside_chosenLoc');
@@ -7229,7 +7230,7 @@ function getCurrentLocation(force){
   const geoPromise=new Promise(resolve=>{
     if(!navigator.geolocation){_logLocFail('no geolocation support');resolve(null);return;}
     navigator.geolocation.getCurrentPosition(
-      pos=>{answered=true;_locDenied=false;try{localStorage.setItem('leeside_lastLoc',JSON.stringify({lat:pos.coords.latitude,lon:pos.coords.longitude,t:Date.now()}));}catch(e){}_logLocOk(pos,force);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},
+      pos=>{answered=true;_locDenied=false;_locGood=true;try{localStorage.setItem('leeside_lastLoc',JSON.stringify({lat:pos.coords.latitude,lon:pos.coords.longitude,t:Date.now()}));}catch(e){}_logLocOk(pos,force);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},
       err=>{answered=true;if(err&&err.code===1)_locDenied=true;_logLocFail('error code '+(err&&err.code)+' ('+({1:'permission denied',2:'position unavailable',3:'timed out'}[err&&err.code]||'unknown')+')'+(err&&err.message?': '+err.message:''));resolve(null);},
       {timeout:8000,maximumAge:force?0:300000}
     );
@@ -12567,6 +12568,30 @@ function wire(){
       logAuthEvent('touch-to-renew: sign-in had lapsed, first tap starts the reconnect');
       if(settings.wifiOnly&&!isOnWifi()&&navigator.onLine)pullToSync();
       else syncFromDrive(0,false,true,'first tap after sign-in lapsed');
+    }catch(err){}
+  },true);
+  // v790: EXPERIMENT for the iPhone home-screen app. Location requests the app makes on its own (at start-up, when the Sites list
+  // draws) are refused at once ('User denied Geolocation' in about 0.1 s, no prompt), even after Reset Location & Privacy. Other
+  // developers report the same on iOS 26/27 and ask for location only straight after a tap. So: when a lookup has been refused and no
+  // position has come back yet, the next real tap asks once, from inside the tap (at most once every 10 minutes). Nothing is shown.
+  // One log line says what the phone answered. If it works the position is kept like any other and the Sites list sorts by distance.
+  let _tapLocAt=0;
+  document.addEventListener('click',()=>{
+    try{
+      if(!_locDenied||_locGood||!navigator.geolocation||Date.now()-_tapLocAt<600000)return;
+      _tapLocAt=Date.now();
+      const ua=navigator.userActivation?(navigator.userActivation.isActive?'yes':'no'):'not reported';
+      const t0=Date.now();
+      logAuthEvent('location from a tap: asking now | app '+(document.hidden?'HIDDEN':'visible')+' | userActivation='+ua+' | standalone='+(navigator.standalone===true));
+      navigator.geolocation.getCurrentPosition(pos=>{
+        _locDenied=false;_locGood=true;
+        try{localStorage.setItem('leeside_lastLoc',JSON.stringify({lat:pos.coords.latitude,lon:pos.coords.longitude,t:Date.now()}));}catch(e){}
+        logAuthEvent('location from a tap: GOT A POSITION '+pos.coords.latitude.toFixed(3)+','+pos.coords.longitude.toFixed(3)+', accuracy '+Math.round(pos.coords.accuracy)+' m after '+(Date.now()-t0)+' ms');
+        try{if(currentTab==='sites')renderSiteNotesCardList(false,'',true);}catch(e){}
+      },err=>{
+        logAuthEvent('location from a tap: refused again - error code '+(err&&err.code)+(err&&err.message?' ('+err.message+')':'')+' after '+(Date.now()-t0)+' ms');
+        try{_logLocPerm('after the tap request');}catch(e){}
+      },{timeout:8000,maximumAge:0});
     }catch(err){}
   },true);
   document.getElementById('siTroubleLink').addEventListener('click',()=>{
