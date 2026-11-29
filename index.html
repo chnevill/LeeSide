@@ -1505,7 +1505,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v790';
+const APP_VERSION='v791';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7474,6 +7474,31 @@ function _scheduleWindRecovery(){
   const delay=WIND_RECOVER_MS[Math.min(_windRecoverN,WIND_RECOVER_MS.length-1)]+Math.floor(Math.random()*2000);
   _windRecoverTimer=setTimeout(_windRecoverRound,delay);
 }
+// v791: LAST RESORT for a stuck forecast connection. Evidence (iPhone home-screen app, 11/28): after a long time away, every request to
+// api.open-meteo.com hung or failed at once for the whole time the app was watched, including the second address and every automatic retry,
+// while Google, GitHub and Open-Meteo's search server answered in under 0.2 s at the same moment. The same app answered all 15 forecasts in
+// 0.7 s once it was restarted. So: after two automatic retry rounds have failed and no forecast has arrived for 60 s, if the internet itself
+// is answering (a small Google check), reload the app ONCE (never more than once per 15 min), only while Sites is open and nothing is being
+// edited or synced. Everything is saved first and the same tab comes back. Unproven on the iPhone: whether a reload clears the stuck
+// connection - it is the one thing the logs show clearing it. Every decision is written to the log.
+async function _windStuckReset(){
+  try{
+    if(Date.now()-_diagLastOkAt<60000)return false;
+    if(!navigator.onLine||document.hidden||_overlayStack.length!==0||_syncInFlight)return false;
+    let last=0;try{last=parseInt(localStorage.getItem('leeside_fcResetAt')||'0',10)||0;}catch(_){}
+    if(Date.now()-last<15*60*1000){log('forecast stuck: not reloading - already did '+Math.round((Date.now()-last)/60000)+' min ago');return false;}
+    let netOk=false;
+    try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),4000);await fetch('https://www.gstatic.com/generate_204?fc='+Date.now(),{mode:'no-cors',cache:'no-store',signal:ac.signal});clearTimeout(t);netOk=true;}catch(_){}
+    if(!netOk){log('forecast stuck: not reloading - the internet check did not answer either (probably no connection)');return false;}
+    if(_overlayStack.length!==0||_syncInFlight||document.hidden)return false;
+    log('forecast stuck: no forecast for '+Math.round((Date.now()-_diagLastOkAt)/1000)+' s after '+_windRecoverN+' automatic retry rounds, but the internet answers - reloading the app once to reset the connection');
+    try{localStorage.setItem('leeside_fcResetAt',String(Date.now()));}catch(_){}
+    try{localSave();}catch(_){}
+    try{sessionStorage.setItem('_restoreTabAfterUpdate',currentTab);}catch(_){}
+    setTimeout(()=>location.reload(),400);
+    return true;
+  }catch(e){return false;}
+}
 async function _windRecoverRound(){
   _windRecoverTimer=null;
   try{
@@ -7482,6 +7507,7 @@ async function _windRecoverRound(){
     if(!tabEl||!tabEl.classList.contains('active'))return;
     const sinp=document.getElementById('siteSearchInput');
     if(sinp&&sinp.value.trim())return;
+    if(_windRecoverN>=2&&await _windStuckReset())return; // v791
     const todo=[],seen=new Set();let busy=0;
     for(const u of (_siteNoteOrder||[])){
       const c=siteCoordsByUuid[u];
