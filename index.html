@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v796';
+const APP_VERSION='v797';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7704,6 +7704,28 @@ async function _diagProbe(name,url,tmoMs){
   let _br='';try{_br=' [browser: '+_netDescribe(_netFind(url,t0p))+']';}catch(_){}
   return name+': first reply '+(hdr===null?'never':hdr+' ms')+', full body '+(body===null?'never':body+' ms')+', '+st+(bytes?', '+bytes+' B':'')+_br;
 }
+// v797 (logging only): sends the app's own forecast request to another Open-Meteo server and logs whether its reply reaches the current hours
+async function _diagProbeFresh(name,url,tmoMs){
+  const t0=performance.now();let st='',info='';
+  const ac=new AbortController();const tm=setTimeout(()=>{try{ac.abort();}catch(_){}},tmoMs);
+  try{
+    const r=await fetch(url,{cache:'no-store',signal:ac.signal});
+    const hdr=Math.round(performance.now()-t0);st='HTTP '+r.status+', first reply '+hdr+' ms';
+    const txt=await r.text();
+    try{
+      const j=JSON.parse(txt);const h=j&&j.hourly;
+      if(j&&j.error)info=', server error: '+String(j.reason||'').slice(0,120);
+      else if(h&&h.time&&h.time.length){
+        const wk=Object.keys(h).filter(k=>k!=='time');
+        let filled=0;if(wk.length){const arr=h[wk[0]]||[];for(const v of arr)if(v!==null&&v!==undefined)filled++;}
+        info=', '+h.time.length+' hours from '+h.time[0]+' to '+h.time[h.time.length-1]+', '+wk.length+' variables ('+wk.join(',').slice(0,160)+'), '+filled+' values in the first variable';
+      }else info=', no hourly data in reply ('+txt.length+' B)';
+    }catch(e){info=', reply is not JSON ('+txt.length+' B)';}
+    st+=', full body '+Math.round(performance.now()-t0)+' ms';
+  }catch(e){st='no reply: '+((e&&e.name)||'error')+' after '+Math.round(performance.now()-t0)+' ms';}
+  finally{clearTimeout(tm);}
+  return name+': '+st+info;
+}
 function _windDiag(url,kind){
   try{
     const now=Date.now();
@@ -7711,7 +7733,7 @@ function _windDiag(url,kind){
     _diagAt=now;
     const c=navigator.connection||{};
     const ctx='page '+document.visibilityState+', '+Math.round((now-_fgAt)/1000)+' s since foreground return, '+Math.round(performance.now()/1000)+' s since app start, '+(_diagLastOkAt?Math.round((now-_diagLastOkAt)/1000)+' s since the last forecast reply':'no forecast reply yet this session')+', service worker controls page: '+((navigator.serviceWorker&&navigator.serviceWorker.controller)?'yes':'no')+', online='+navigator.onLine+', connection '+(c.type||'?')+'/'+(c.effectiveType||'?')+' rtt '+(c.rtt==null?'?':c.rtt)+' downlink '+(c.downlink==null?'?':c.downlink);
-    log('diag: forecast stall ('+kind+') - sending 8 test requests. '+ctx+'. Forecast queue: '+_windActive+' running, '+_windQueue.length+' waiting, '+_netOpenInfo());
+    log('diag: forecast stall ('+kind+') - sending 9 test requests. '+ctx+'. Forecast queue: '+_windActive+' running, '+_windQueue.length+' waiting, '+_netOpenInfo());
     Promise.all([
       _diagProbe('github','https://api.github.com/zen',15000),
       _diagProbe('open-meteo second host (geocoding)','https://geocoding-api.open-meteo.com/v1/search?name=Oakland&count=1&format=json',15000), // v762: a different Open-Meteo hostname
@@ -7721,7 +7743,8 @@ function _windDiag(url,kind){
       // v793 (logging only): three more Open-Meteo servers, to see whether the hang is only on api.open-meteo.com or on every forecast-type server
       _diagProbe('open-meteo historical-forecast server','https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=37.8&longitude=-122.3&start_date='+new Date(Date.now()-86400000).toISOString().slice(0,10)+'&end_date='+new Date(Date.now()-86400000).toISOString().slice(0,10)+'&hourly=wind_speed_10m',15000),
       _diagProbe('open-meteo ensemble server','https://ensemble-api.open-meteo.com/v1/ensemble?latitude=37.8&longitude=-122.3&hourly=wind_speed_10m&models=icon_seamless&forecast_days=1',15000),
-      _diagProbe('open-meteo air-quality server','https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.8&longitude=-122.3&current=pm10',15000)
+      _diagProbe('open-meteo air-quality server','https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.8&longitude=-122.3&current=pm10',15000),
+      _diagProbeFresh('app forecast request sent to the historical-forecast server',String(url).replace('//api.open-meteo.com/','//historical-forecast-api.open-meteo.com/'),15000) // v797
     ]).then(r=>{log('diag: '+r.join(' | '));try{_logUploadSoon();}catch(_){}}).catch(()=>{});
   }catch(_){}
 }
