@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v797';
+const APP_VERSION='v798';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -6875,6 +6875,12 @@ function linkify(text){
 function escapeNoteHtml(s){
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+// v798: a note line's text is escaped as a whole first, then **bold** is applied. Before this,
+// only the bold parts were escaped, so text like "&current=" was read by the browser as the
+// HTML code for the ¤ symbol and showed as "¤t=".
+function noteInlineHtml(s){
+  return escapeNoteHtml(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+}
 
 // A link to Google Photos or Apple/iCloud Photos always means a video, never a
 // photo - photos already import directly as base64, so there's no reason anyone
@@ -6974,13 +6980,13 @@ function renderNoteRich(text,ctx){
     if(headerMatch)return{html:`<div class="note-header-line">${escapeNoteHtml(headerMatch[1])}</div>`,block:true};
     const warnMatch=line.match(/^!\s+(.+)$/);
     if(warnMatch){
-      const bolded=warnMatch[1].replace(/\*\*(.+?)\*\*/g,(m,inner)=>`<strong>${escapeNoteHtml(inner)}</strong>`);
+      const bolded=noteInlineHtml(warnMatch[1]);
       return{html:`<div class="note-warning-line" style="color:var(--red);font-weight:600;display:flex;gap:6px;align-items:flex-start"><span>⚠️</span><span>${linkify(bolded)}</span></div>`,block:true};
     }
     const checkMatch=line.match(/^-\s*\[([ xX])\]\s*(.+)$/);
     if(checkMatch){
       const checked=checkMatch[1]!==' ';
-      const bolded=checkMatch[2].replace(/\*\*(.+?)\*\*/g,(m,inner)=>`<strong>${escapeNoteHtml(inner)}</strong>`);
+      const bolded=noteInlineHtml(checkMatch[2]);
       const label=linkify(bolded);
       if(ctx){
         return{html:`<div class="note-checklist-item" data-checktoggle data-checktype="${ctx.type}" data-checkid="${escapeNoteHtml(String(ctx.id))}" data-checkline="${lineIdx}" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;padding:2px 0"><span data-checkbox style="flex-shrink:0">${checked?'☑':'☐'}</span><span data-checklabel style="${checked?'text-decoration:line-through;color:var(--text3)':''}">${label}</span></div>`,block:true};
@@ -6990,7 +6996,7 @@ function renderNoteRich(text,ctx){
     }
     const bulletMatch=line.match(/^-\s+(.+)$/);
     if(bulletMatch){
-      const bolded=bulletMatch[1].replace(/\*\*(.+?)\*\*/g,(m,inner)=>`<strong>${escapeNoteHtml(inner)}</strong>`);
+      const bolded=noteInlineHtml(bulletMatch[1]);
       return{html:`<div class="note-bullet-line" style="padding-left:4px">• ${linkify(bolded)}</div>`,block:true};
     }
     const linkMatch=line.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);
@@ -7033,7 +7039,7 @@ function renderNoteRich(text,ctx){
       const url=bareUrlMatch[1];
       return{html:`<a class="note-link-pill" href="${url}" target="_blank" onclick="event.stopPropagation();openExternalWithDataCheck(event,'${url.replace(/'/g,"\\'")}','Video')"><span class="note-link-ic">▶️</span> Video</a>`,block:false};
     }
-    const bolded=line.replace(/\*\*(.+?)\*\*/g,(m,inner)=>`<strong>${escapeNoteHtml(inner)}</strong>`);
+    const bolded=noteInlineHtml(line);
     return{html:linkify(bolded),block:false};
   });
   let out='';
