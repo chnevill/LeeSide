@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v798';
+const APP_VERSION='v799';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -7840,6 +7840,8 @@ async function _fetchSiteWindNet(coords,force,timeoutMs=0){
 // this session. Every site is still asked; nothing is skipped. Each switch and outcome is written to the log.
 const WIND_ALT_HOST='api.open-meteo.com.';
 const WIND_ALT_MS=120000;
+const WIND_HEDGE_HOST='historical-forecast-api.open-meteo.com'; // v798
+const WIND_HEDGE_MS=2000; // v798: normal replies took 0.1-0.7 s in the Chrome network log
 let _windAltUntil=0,_windAltNoSwitchUntil=0,_windAltBad=false,_windAltFast=0;
 async function _windAttempt(url,timeoutMs,canRetry,isRetry,canInline){
   const _askedPerf=performance.now(); // v773: logging only
@@ -7848,7 +7850,7 @@ async function _windAttempt(url,timeoutMs,canRetry,isRetry,canInline){
   const origUrl=url;
   const onAlt=!_windAltBad&&Date.now()<_windAltUntil;
   if(onAlt){url=url.replace('//api.open-meteo.com/','//'+WIND_ALT_HOST+'/');if(_windBatch)_windBatch.altUsed++;}
-  let status=0,result=null,kind='',retry429=false,retryNow=false,tm=null;
+  let status=0,result=null,kind='',retry429=false,retryNow=false,tm=null,viaFb=false;
   const t0=Date.now();
   const _nh=_netNoteStart(url,_askedPerf); // v773: logging only
   try{
@@ -7856,13 +7858,77 @@ async function _windAttempt(url,timeoutMs,canRetry,isRetry,canInline){
     // v752: hard stop. The timer both cancels the request AND ends the wait itself, so a request the browser
     // never cancels still gives its queue slot back on time.
     const work=(async()=>{
-      const r=await fetch(url,{signal:ac.signal});
-      status=r.status;
-      if(r.ok){
-        const txt=await r.text();
-        try{recordForecastBytes(byteLen(txt));}catch(_){} /* v680 data-usage counter */
-        result=_windParse(JSON.parse(txt));
-        if(!result)kind='no current data in reply';
+      // v798: if api.open-meteo.com has not answered after WIND_HEDGE_MS (or fails at once with no reply at all), the SAME request is also
+      // sent to Open-Meteo's historical-forecast server (a different address, which answered during every stall in the Chrome network log).
+      // Whichever gives a usable reply first is used and the other is cancelled. A reply from api.open-meteo.com - even an error code -
+      // always counts as the answer, so the second server is never used when the first one is actually talking. The second server's
+      // reply is only used if it has the current reading AND both the hourly and daily lists; anything less is ignored and logged.
+      const acP=new AbortController(),acF=new AbortController();
+      const stopBoth=()=>{try{acP.abort();}catch(_){}try{acF.abort();}catch(_){}};
+      ac.signal.addEventListener('abort',stopBoth);
+      let heard=false,fbStarted=false;
+      const _site=(String(origUrl).match(/latitude=([-\d.]+)&longitude=([-\d.]+)/)||[]).slice(1,3).join(',');
+      const prim=(async()=>{
+        try{
+          const r=await fetch(url,{signal:acP.signal});
+          heard=true;status=r.status;
+          if(!r.ok)return{ok:false,reply:true};
+          const txt=await r.text();
+          try{recordForecastBytes(byteLen(txt));}catch(_){} /* v680 data-usage counter */
+          const p=_windParse(JSON.parse(txt));
+          if(!p)kind='no current data in reply';
+          return{ok:!!p,reply:true,res:p};
+        }catch(e){return{ok:false,reply:heard,err:e};}
+      })();
+      let fbTimer=null;
+      const fb=new Promise(resolve=>{
+        const run=async()=>{
+          if(fbStarted)return;
+          fbStarted=true;
+          if(heard||acF.signal.aborted){resolve({ok:false});return;}
+          const t1=Date.now();
+          log('forecast route: no reply yet from api.open-meteo.com for '+_site+' - also asking the historical-forecast server');
+          try{
+            const r=await fetch(String(origUrl).replace('//api.open-meteo.com/','//'+WIND_HEDGE_HOST+'/'),{signal:acF.signal});
+            if(!r.ok){log('forecast route: historical-forecast server gave HTTP '+r.status+' for '+_site+' after '+(Date.now()-t1)+' ms - ignored');resolve({ok:false});return;}
+            const txt=await r.text();
+            try{recordForecastBytes(byteLen(txt));}catch(_){}
+            const j=JSON.parse(txt);
+            const p=_windParse(j);
+            const hn=(j&&j.hourly&&Array.isArray(j.hourly.time))?j.hourly.time.length:0,dn=(j&&j.daily&&Array.isArray(j.daily.time))?j.daily.time.length:0;
+            const info='current='+(j&&j.current?(j.current.time||'yes'):'NO')+' hourly='+hn+' daily='+dn;
+            if(!p||p.partial){log('forecast route: historical-forecast server replied in '+(Date.now()-t1)+' ms for '+_site+' but incomplete ('+info+') - ignored');resolve({ok:false});return;}
+            log('forecast route: historical-forecast server replied in '+(Date.now()-t1)+' ms for '+_site+' ('+info+', now '+p.speed+' gust '+p.gust+')');
+            resolve({ok:true,res:p,ms:Date.now()-t1});
+          }catch(e){
+            if(!(e&&e.name==='AbortError'))log('forecast route: historical-forecast server failed for '+_site+' ('+((e&&e.message)||e)+')');
+            resolve({ok:false});
+          }
+        };
+        fbTimer=setTimeout(run,WIND_HEDGE_MS);
+        prim.then(o=>{if(!o.reply){clearTimeout(fbTimer);run();}}); // no reply at all from the first server (network error): ask the other one now
+      });
+      const win=await new Promise(resolve=>{
+        let pO=null,fO=null,pD=false,fD=false;
+        const check=()=>{
+          if(pO&&pO.reply)return resolve({from:'main',o:pO});
+          if(fO&&fO.ok)return resolve({from:'fb',o:fO});
+          if(pD&&fD)return resolve({from:'main',o:pO});
+        };
+        prim.then(o=>{pD=true;pO=o;check();});
+        fb.then(o=>{fD=true;fO=o;check();});
+      });
+      clearTimeout(fbTimer);
+      if(win.from==='fb'){
+        viaFb=true;
+        try{acP.abort();}catch(_){}
+        result=win.o.res;
+        kind='answered by the historical-forecast server after '+win.o.ms+' ms (api.open-meteo.com had not answered)';
+      }else{
+        try{acF.abort();}catch(_){}
+        if(fbStarted&&win.o.reply)log('forecast route: api.open-meteo.com answered for '+_site+' (HTTP '+status+'), so the other server was cancelled');
+        if(win.o.err)throw win.o.err;
+        if(win.o.ok)result=win.o.res;
       }
     })();
     work.catch(()=>{}); // a late failure after the hard stop must not surface as an unhandled error
@@ -7888,7 +7954,7 @@ async function _windAttempt(url,timeoutMs,canRetry,isRetry,canInline){
         log('forecast route: no reply from api.open-meteo.com ('+kind+') - new requests go to the second address for 2 minutes');
       }
     }catch(_){}
-    if(result){_diagLastOkAt=Date.now();_windRtt.push({t:Date.now(),ms:Date.now()-t0});if(_windRtt.length>WIND_EVIDENCE_KEEP)_windRtt.shift();}
+    if(result){_diagLastOkAt=Date.now();if(!viaFb){_windRtt.push({t:Date.now(),ms:Date.now()-t0});if(_windRtt.length>WIND_EVIDENCE_KEEP)_windRtt.shift();}} // v798: an answer from the other server says nothing about how fast api.open-meteo.com is, so it doesn't feed the adaptive timeout
     _netNoteEnd(_nh,url,!!result,kind||('HTTP '+status),Date.now()-t0); // v773: logging only
     if(!result&&status===0)_windDiag(origUrl,kind); // v760: diagnostic only (see _windDiag)
     if(!result&&status===429&&canRetry){retry429=true;_windRetrying++;} // counted BEFORE the slot is freed so the batch summary stays open during the pause
