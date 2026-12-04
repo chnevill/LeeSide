@@ -1504,7 +1504,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v799';
+const APP_VERSION='v800';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -3520,17 +3520,29 @@ function applyFontScale(scale){
 // SYNC BAR
 // ═══════════════════════════════════════
 let _syncBarTimer=null;
+// v800: true while the "Syncing…" bar that the Sync now button put up is on screen. showSync normally ignores "✓ Synced" outside
+// debug mode, which left that bar on screen forever after a successful manual sync. While this is true, "✓ Synced" is shown
+// (3 s from the moment the sync finishes) and then the bar goes away.
+let _manualSyncBar=false;
 function showSync(msg,cls,dur=3000){
   if(_needDriveConsent&&msg==='Sign-in needed — tap to reconnect')msg='Tick the Google Drive box when signing in — tap to reconnect';
   const b=document.getElementById('syncBar');
   if(msg!=='Syncing…')log('banner ['+cls+(dur>0?', '+dur+'ms':', stays')+']: '+msg);
   if((cls==='syncing'||cls==='synced')&&!debugMode){
+    if(cls==='synced'&&_manualSyncBar&&b.className.includes('syncing')){ // v800
+      _manualSyncBar=false;
+      b.textContent=msg;b.className='show synced';
+      clearTimeout(_syncBarTimer);
+      _syncBarTimer=setTimeout(()=>{b.className='';},dur>0?dur:3000);
+      return;
+    }
     if(b.className.includes('offline')||b.className.includes('error')){
       clearTimeout(_syncBarTimer);
       b.className='';
     }
     return;
   }
+  _manualSyncBar=false; // v800: any other banner replaces the manual "Syncing…" one
   b.textContent=msg;b.className='show '+cls;
   clearTimeout(_syncBarTimer);
   if(dur>0)_syncBarTimer=setTimeout(()=>{b.className='';},dur);
@@ -12809,7 +12821,12 @@ function wire(){
     const b=document.getElementById('syncBar');
     clearTimeout(_syncBarTimer);
     b.textContent='Syncing…';b.className='show syncing';
-    syncFromDrive(0,false,true,'Sync Now button');
+    _manualSyncBar=true;
+    // v800: if the sync ends without any message replacing the bar (nothing here claims success), the bar is taken down, not left on screen.
+    // A sync that was already running when this was tapped is left to finish and replace the bar itself.
+    Promise.resolve(syncFromDrive(0,false,true,'Sync Now button')).finally(()=>{
+      if(_manualSyncBar&&!_syncInFlight){_manualSyncBar=false;if(b.className.includes('syncing'))b.className='';}
+    });
   });
   document.getElementById('umSettings').addEventListener('click',()=>{closeUserMenu();openSettings();});
   document.getElementById('umEmergency').addEventListener('click',()=>{closeUserMenu();openLiveEmergencyLookup();});
