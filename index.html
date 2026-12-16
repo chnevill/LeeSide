@@ -1516,7 +1516,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v802';
+const APP_VERSION='v803';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -9172,7 +9172,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   if(focusPoint){
     L.marker([focusPoint.lat,focusPoint.lon],{icon:siteIcon})
       .addTo(map)
-      .bindTooltip(focusPoint.label,{permanent:true,direction:'top',offset:[0,-22],className:'site-map-label'});
+      .bindTooltip(focusPoint.label,focusPoint.below?{permanent:true,direction:'bottom',offset:[0,4],className:'site-map-label'}:{permanent:true,direction:'top',offset:[0,-22],className:'site-map-label'}); // v803: below=true puts the label under the flag so it doesn't sit on a saved site's name
   }
   // Leaflet reads the container's size once, at construction (L.map() above), and never
   // re-checks on its own. Real-world timing here — the modal's own open transition, plus
@@ -13322,7 +13322,7 @@ function wire(){
     const lat=parseFloat(b.dataset.lat),lon=parseFloat(b.dataset.lon);
     if(!isFinite(lat)||!isFinite(lon))return;
     _siteMapReturnFlightId=null;
-    openSiteMapView(null,null,{lat,lon,label:b.dataset.lbl});
+    openSiteMapView(null,null,{lat,lon,label:b.dataset.lbl,below:true});
   });
   document.getElementById('emergencyContent').addEventListener('click',async e=>{
     const altCard=e.target.closest('[data-altidx]');
