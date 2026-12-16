@@ -541,6 +541,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
 .chip.g{background:rgba(242,169,46,.1);border-color:rgba(242,169,46,.2);color:var(--gold)}
 .chip.b{background:rgba(74,144,226,.1);border-color:rgba(74,144,226,.2);color:#7ab4f0}
 .chip.p{background:rgba(160,100,220,.1);border-color:rgba(160,100,220,.2);color:#c090f0}
+.chip.ig{background:rgba(127,227,168,.1);border-color:rgba(127,227,168,.25);color:#7fe3a8;cursor:pointer} /* v801: IGC pill */
+#igcSheet .dc-val{font-size:15px}#igcSheet .dc{padding:11px 13px}#igcSheet .dc-sub{color:var(--text2);font-size:12px;margin-top:1px;white-space:nowrap}
 .fc-notes-preview{margin-top:9px;font-size:var(--fs-sm);color:var(--text2);font-style:italic;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .star-row{display:flex;gap:2px;margin-top:4px}
 .s{font-size:12px;color:var(--gold)}.s.e{color:rgba(255,255,255,.12)}
@@ -1053,6 +1055,15 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
 </div>
 </div>
 
+<!-- v801: IGC FLIGHT DATA POPUP -->
+<div class="overlay" id="igcOverlay">
+<div class="sheet" id="igcSheet">
+  <div class="handle"></div>
+  <div id="igcContent"></div>
+  <button class="btn btn-ghost" id="igcCloseBtn" style="margin-top:8px">Close</button>
+</div>
+</div>
+
 <!-- NOTE VIEW MODAL -->
 <div class="overlay" id="noteViewOverlay">
 <div class="sheet" id="noteViewSheet">
@@ -1401,6 +1412,7 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
     <div class="set-row"><span class="set-lbl">Altitude unit</span><select class="sel-inline" id="setAltUnit"><option value="m">metres (m)</option><option value="ft">feet (ft)</option></select></div>
     <div class="set-row"><span class="set-lbl">Wind speed unit</span><select class="sel-inline" id="setWindUnit"><option value="mph">mph</option><option value="kph">kph</option><option value="kts">knots</option></select></div>
     <div class="set-row"><span class="set-lbl">Flight distance unit</span><select class="sel-inline" id="setDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
+    <div class="set-row"><span class="set-lbl">Vario unit</span><select class="sel-inline" id="setVarioUnit"><option value="ms">m/s</option><option value="fpm">ft/min</option><option value="fps">ft/s</option></select></div>
     <div class="set-row"><span class="set-lbl">Site distance unit</span><select class="sel-inline" id="setSiteDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
   </div>
   <div class="sec-label">Tags</div>
@@ -1504,7 +1516,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v800';
+const APP_VERSION='v801';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5826,6 +5838,7 @@ function renderFlights(q=''){
     if(f.wing)chips.push(`<span class="chip">🪂 ${f.wing}</span>`);
     if(f.flyingWith&&f.flyingWith.length)chips.push(`<span class="chip">👥 ${f.flyingWith.join(', ')}</span>`);
     (f.flightTypes||[]).forEach(t=>chips.push(`<span class="chip p">${t}</span>`));
+    if(f.igc)chips.push(`<span class="chip ig fc-igc-chip" data-fid="${f.id}">📈 IGC</span>`); // v801
     getVideoLinks(f.notes).forEach(v=>chips.push(`<a class="chip fc-video-chip" href="${v.url}" target="_blank" onclick="event.stopPropagation();openExternalWithDataCheck(event,'${v.url.replace(/'/g,"\\'")}','Video')" style="text-decoration:none">▶️ ${escapeNoteHtml(v.label)}</a>`));
     const fcPhotos=livePhotos(f.photos);
     const thumb=fcPhotos[0]?`<div style="position:relative;flex-shrink:0;margin-left:10px"><img class="fc-thumb" src="${fcPhotos[0]}" data-img="${fcPhotos[0]}" data-fid="${f.id}" style="margin-left:0">${fcPhotos.length>1?`<span style="position:absolute;bottom:-4px;right:-4px;background:var(--gold);color:#040a10;font-size:10px;font-weight:700;border-radius:9px;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--bg)">${fcPhotos.length}</span>`:''}</div>`:'' ;
@@ -6299,8 +6312,101 @@ function igcSummarize(text){
   let km=0;
   for(let i=a;i<b;i++)km+=haversineKm(P[i].lat,P[i].lon,P[i+1].lat,P[i+1].lon);
   return {date,time,durH:Math.floor(durMin/60),durM:durMin%60,maxAltM:maxAlt,trackKm:km,
-          takeoff:{lat:P[a].lat,lon:P[a].lon},glider:g.glider,points:N};
+          takeoff:{lat:P[a].lat,lon:P[a].lon},glider:g.glider,points:N,stats:igcStats(P,a,b)};
 }
+// v801: the extra numbers shown in the IGC popup, worked out from the same flight window
+// (first to last moving point) as the rest of the import. Returns null if anything is off,
+// so a bad file just gets no popup - it never blocks the import.
+//  - launch / landing: position of the first and last moving point; altitude is the GPS
+//    altitude (median of 5 points at each end, GPS dropouts that read 0 skipped), the same
+//    source as the max altitude above
+//  - max climb / max sink: change in altitude over 10 s, from the file's barometric altitude
+//    when the file has one (smoother than GPS), otherwise GPS. Metres per second.
+//  - circling: share of the flight where the heading turns at 5 degrees per second or more,
+//    measured over 5 s
+function igcStats(P,a,b){
+  try{
+    const seg=P.slice(a,b+1),n=seg.length;
+    if(n<30)return null;
+    const medEnd=(arr,fromEnd)=>{const w=(fromEnd?arr.slice(-5):arr.slice(0,5)).filter(x=>x>0).sort((x,y)=>x-y);return w.length?w[Math.floor(w.length/2)]:null;};
+    const useG=seg.some(p=>p.galt>0);
+    const altKey=useG?'galt':'palt';
+    const lAlt=medEnd(seg.map(p=>p[altKey]),false),dAlt=medEnd(seg.map(p=>p[altKey]),true);
+    if(lAlt===null||dAlt===null)return null;
+    // vario source: barometric if nearly every point has one, otherwise GPS
+    const baroOk=seg.filter(p=>p.palt>0).length>=n*0.9;
+    const vk=baroOk?'palt':'galt';
+    const va=seg.map(p=>p[vk]);
+    let up=-Infinity,dn=Infinity;
+    for(let i=10;i<n;i++){
+      const dt=seg[i].t-seg[i-10].t;
+      if(dt<=0||dt>30||va[i]<=0||va[i-10]<=0)continue;
+      const r=(va[i]-va[i-10])/dt;
+      if(r>up)up=r;if(r<dn)dn=r;
+    }
+    if(!isFinite(up)||!isFinite(dn))return null;
+    // heading of each step, then turn rate over 5 s
+    const H=new Array(n).fill(null);
+    for(let i=1;i<n;i++){
+      if(haversineKm(seg[i-1].lat,seg[i-1].lon,seg[i].lat,seg[i].lon)<0.0005)continue; // under 0.5 m: no heading
+      const r=Math.PI/180,la1=seg[i-1].lat*r,la2=seg[i].lat*r,dl=(seg[i].lon-seg[i-1].lon)*r;
+      H[i]=Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))*180/Math.PI;
+    }
+    const W=5;let circ=0;
+    for(let i=W;i<n;i++){
+      let tot=0,ok=true;
+      for(let k=i-W+1;k<=i;k++){
+        if(H[k]===null||H[k-1]===null){ok=false;break;}
+        tot+=((H[k]-H[k-1]+540)%360)-180;
+      }
+      if(ok&&Math.abs(tot/W)>=5)circ++;
+    }
+    const rd=(x,d)=>Math.round(x*Math.pow(10,d))/Math.pow(10,d);
+    return {v:1,
+      launch:{lat:rd(seg[0].lat,5),lon:rd(seg[0].lon,5),altM:rd(lAlt,1)},
+      landing:{lat:rd(seg[n-1].lat,5),lon:rd(seg[n-1].lon,5),altM:rd(dAlt,1)},
+      climbMs:rd(up,2),sinkMs:rd(dn,2),circPct:Math.round(circ/(n-W)*100)};
+  }catch(e){return null;}
+}
+// v801: vario number in the unit chosen in Settings (values are always kept in m/s)
+function fmtVario(ms){
+  const u=settings.varioUnit||'ms';
+  let txt,unit;
+  if(u==='fpm'){txt=String(Math.round(ms*196.8504));unit='ft/min';}
+  else if(u==='fps'){txt=(ms*3.28084).toFixed(1);unit='ft/s';}
+  else{txt=ms.toFixed(1);unit='m/s';}
+  const num=parseFloat(txt);
+  if(num===0)txt=txt.replace('-','');
+  return (num>0?'+':'')+txt+' '+unit;
+}
+function openIgcInfo(fid){
+  const f=flights.find(x=>x.id===fid);
+  if(!f||!f.igc)return;
+  const g=f.igc,au=f.altUnit||settings.altUnit||'m';
+  const alt=m=>Math.round(au==='ft'?m*M_TO_FT:m)+au; // same style as the max altitude pill
+  const pos=(la,lo)=>Math.abs(la).toFixed(4)+'° '+(la>=0?'N':'S')+', '+Math.abs(lo).toFixed(4)+'° '+(lo>=0?'E':'W');
+  const fw=fmtFlightWind(f);
+  const wp=[];if(f.windSpeed)wp.push(fw.speed+(f.windUnit?' '+f.windUnit:''));if(f.windGust)wp.push('g'+fw.gust);if(f.windDir)wp.push(f.windDir);
+  const wind=wp.join(' ')||'—';
+  const box=(lbl,val,sub)=>`<div class="dc"><div class="dc-lbl">${lbl}</div><div class="dc-val">${val}</div>${sub?`<div class="dc-sub">${sub}</div>`:''}</div>`;
+  document.getElementById('igcContent').innerHTML=
+    `<div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--text);margin-bottom:4px">📈 Flight data</div>
+     <div style="color:var(--text3);font-size:13px;margin-bottom:14px">Flight #${f.num||'—'} · ${fmtDT(f.date,f.time)} · from IGC file</div>
+     <div class="detail-grid">
+       ${box('Launch',alt(g.launch.altM),pos(g.launch.lat,g.launch.lon))}
+       ${box('Landing',alt(g.landing.altM),pos(g.landing.lat,g.landing.lon))}
+       ${box('Wind at launch',wind,f.windEstimated&&wp.length?'Estimated':'')}
+       ${box('Max altitude',f.alt?fmtFlightAlt(f):'—')}
+       ${box('Duration',fmtDur(f.durH,f.durM))}
+       ${box('Distance',f.dist?fmtFlightDist(f):'—')}
+       ${box('Max climb',fmtVario(g.climbMs))}
+       ${box('Max sink',fmtVario(g.sinkMs))}
+       ${box('Circling',g.circPct+' %')}
+     </div>`;
+  openOverlay('igcOverlay');
+  setTimeout(()=>{document.getElementById('igcSheet').scrollTop=0;},30);
+}
+let _pendingIgc=null; // v801: IGC numbers for the flight being logged; saved with it, dropped if the form is cancelled
 async function igcApplyToNewFlight(text){
   const r=igcSummarize(text);
   if(r.error){await showAlert(r.error);return;}
@@ -6310,6 +6416,7 @@ async function igcApplyToNewFlight(text){
   const dup=activeFlights().find(f=>f.date===r.date&&tm(f.time)!==null&&Math.abs(tm(f.time)-mine)<=10);
   if(dup&&!await showConfirm('A flight on '+r.date+' at '+(dup.time||'')+' is already in your logbook. Import this one anyway?','Import anyway','warn'))return;
   await openFlightModal(null);
+  _pendingIgc=r.stats||null;
   const au=settings.altUnit||'m',du=settings.distUnit||'km';
   document.getElementById('fDate').value=r.date;
   document.getElementById('fTime').value=r.time;
@@ -6371,6 +6478,7 @@ async function igcCheckPendingShare(){
 
 async function openFlightModal(editId){
   editFlightId=editId||null;
+  _pendingIgc=null;
   _oneTimeLocationActive=false;
   npReset();
   if(!editId)applySmartLaunchTypeDefault(null); // refined again below once a site is known
@@ -6570,6 +6678,7 @@ async function saveFlight(){
     notes:document.getElementById('fNotes').value.trim(),
     photos:combinePhotos(flightExPhotos,flightNewPhotos),
     starred:_existing?.starred||false,
+    ...(((editFlightId?_existing?.igc:_pendingIgc)||null)?{igc:(editFlightId?_existing?.igc:_pendingIgc)}:{}), // v801: IGC numbers, kept across edits
     savedAt:Date.now(),
     updatedAt:Date.now()
   };
@@ -6608,6 +6717,7 @@ async function saveFlight(){
     f.windEstimated=true;
   }
   _pendingWindEstimate=false;
+  _pendingIgc=null;
   if(editFlightId){const idx=flights.findIndex(x=>x.id===editFlightId);if(idx>-1)flights[idx]=f;}
   else flights.unshift(f);
   renumberFlights();
@@ -10568,6 +10678,7 @@ function refreshSettingsFields(){
   setIfNotFocused('setAltUnit',settings.altUnit);
   setIfNotFocused('setWindUnit',settings.windUnit);
   setIfNotFocused('setDistUnit',settings.distUnit||'km');
+  setIfNotFocused('setVarioUnit',settings.varioUnit||'ms');
   setIfNotFocused('setSiteDistUnit',settings.siteDistUnit||settings.distUnit||'km');
   setIfNotFocused('setEmContactName',settings.emContactName||'');
   setIfNotFocused('setEmContactPhone',settings.emContactPhone||'');
@@ -10591,6 +10702,7 @@ function openSettings(){
   setTimeout(()=>{document.querySelector('#settingsOverlay .sheet').scrollTop=0;},30);
 }
 function saveSettings(){
+  if(settings.varioUnit===undefined)settings.varioUnit='ms'; // v801: default, so opening Settings untouched doesn't count as a change
   const newVals={
     startNum:parseInt(document.getElementById('setStartNum').value)||0,
     preH:parseInt(document.getElementById('setPreH')?.value)||0,
@@ -10598,6 +10710,7 @@ function saveSettings(){
     altUnit:document.getElementById('setAltUnit').value,
     windUnit:document.getElementById('setWindUnit').value,
     distUnit:document.getElementById('setDistUnit').value,
+    varioUnit:document.getElementById('setVarioUnit').value,
     siteDistUnit:document.getElementById('setSiteDistUnit').value,
     emContactName:document.getElementById('setEmContactName').value.trim(),
     emContactPhone:document.getElementById('setEmContactPhone').value.trim(),
@@ -13201,6 +13314,7 @@ function wire(){
     renderEmergencyView(_emergencySite);
   });
   document.getElementById('emergencyCloseBtn').addEventListener('click',()=>closeOverlay('emergencyOverlay'));
+  document.getElementById('igcCloseBtn').addEventListener('click',()=>closeOverlay('igcOverlay'));
   document.getElementById('emergencyContent').addEventListener('click',async e=>{
     const altCard=e.target.closest('[data-altidx]');
     if(altCard){promoteAlternate(_emergencySite,parseInt(altCard.dataset.altidx,10));return;}
@@ -13940,6 +14054,7 @@ function wire(){
   addEdgeSwipeClose('settingsOverlay',()=>{saveSettings();touchCloseOverlay('settingsOverlay');});
   addEdgeSwipeClose('pilotManagerOverlay',()=>touchCloseOverlay('pilotManagerOverlay'));
   addEdgeSwipeClose('emergencyOverlay',()=>touchCloseOverlay('emergencyOverlay'));
+  addEdgeSwipeClose('igcOverlay',()=>touchCloseOverlay('igcOverlay'));
 
   document.getElementById('gearViewPrev').addEventListener('click',()=>_showGearByFlat(_gearViewFlatIdx-1));
   document.getElementById('gearViewNext').addEventListener('click',()=>_showGearByFlat(_gearViewFlatIdx+1));
@@ -14150,6 +14265,8 @@ function wire(){
 
   // Star toggle on flight cards (delegated)
   document.getElementById('flightsList').addEventListener('click',e=>{
+    const igcPill=e.target.closest('.fc-igc-chip');
+    if(igcPill){e.stopPropagation();openIgcInfo(igcPill.dataset.fid);return;}
     const starBtn=e.target.closest('.fc-star-btn');
     if(starBtn){
       e.stopPropagation();
