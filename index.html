@@ -1516,7 +1516,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v801';
+const APP_VERSION='v802';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -6388,13 +6388,13 @@ function openIgcInfo(fid){
   const fw=fmtFlightWind(f);
   const wp=[];if(f.windSpeed)wp.push(fw.speed+(f.windUnit?' '+f.windUnit:''));if(f.windGust)wp.push('g'+fw.gust);if(f.windDir)wp.push(f.windDir);
   const wind=wp.join(' ')||'—';
-  const box=(lbl,val,sub)=>`<div class="dc"><div class="dc-lbl">${lbl}</div><div class="dc-val">${val}</div>${sub?`<div class="dc-sub">${sub}</div>`:''}</div>`;
+  const box=(lbl,val,sub,pt)=>`<div class="dc${pt?' igc-map':''}"${pt?` data-lat="${pt.lat}" data-lon="${pt.lon}" data-lbl="${lbl}" style="cursor:pointer"`:''}><div class="dc-lbl">${lbl}</div><div class="dc-val">${val}</div>${sub?`<div class="dc-sub">${sub}</div>`:''}</div>`;
   document.getElementById('igcContent').innerHTML=
     `<div style="font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--text);margin-bottom:4px">📈 Flight data</div>
      <div style="color:var(--text3);font-size:13px;margin-bottom:14px">Flight #${f.num||'—'} · ${fmtDT(f.date,f.time)} · from IGC file</div>
      <div class="detail-grid">
-       ${box('Launch',alt(g.launch.altM),pos(g.launch.lat,g.launch.lon))}
-       ${box('Landing',alt(g.landing.altM),pos(g.landing.lat,g.landing.lon))}
+       ${box('Launch',alt(g.launch.altM),pos(g.launch.lat,g.launch.lon),g.launch)}
+       ${box('Landing',alt(g.landing.altM),pos(g.landing.lat,g.landing.lon),g.landing)}
        ${box('Wind at launch',wind,f.windEstimated&&wp.length?'Estimated':'')}
        ${box('Max altitude',f.alt?fmtFlightAlt(f):'—')}
        ${box('Duration',fmtDur(f.durH,f.durM))}
@@ -13315,6 +13315,15 @@ function wire(){
   });
   document.getElementById('emergencyCloseBtn').addEventListener('click',()=>closeOverlay('emergencyOverlay'));
   document.getElementById('igcCloseBtn').addEventListener('click',()=>closeOverlay('igcOverlay'));
+  // v802: tapping the Launch or Landing box opens the map on that point; closing the map returns to this popup
+  document.getElementById('igcContent').addEventListener('click',e=>{
+    const b=e.target.closest('.igc-map');
+    if(!b)return;
+    const lat=parseFloat(b.dataset.lat),lon=parseFloat(b.dataset.lon);
+    if(!isFinite(lat)||!isFinite(lon))return;
+    _siteMapReturnFlightId=null;
+    openSiteMapView(null,null,{lat,lon,label:b.dataset.lbl});
+  });
   document.getElementById('emergencyContent').addEventListener('click',async e=>{
     const altCard=e.target.closest('[data-altidx]');
     if(altCard){promoteAlternate(_emergencySite,parseInt(altCard.dataset.altidx,10));return;}
