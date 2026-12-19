@@ -919,6 +919,9 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
       <div id="chartsContainer"></div>
     </div>
     <div class="screen" id="tab-notes">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+        <div class="search-wrap" style="flex:1;margin-bottom:0"><span class="search-icon">🔍</span><input type="text" id="noteSearchInput" placeholder="Search notes…"><button id="noteSearchClear" style="display:none;position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;padding:4px;line-height:1">✕</button></div>
+      </div>
       <div id="notesList"></div>
       <button class="btn btn-ghost" id="importSharedNoteBtn" style="margin-top:8px">📥 Import Shared Note</button>
     </div>
@@ -1516,7 +1519,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v807';
+const APP_VERSION='v808';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5095,6 +5098,10 @@ async function showTab(name){
   // Reset site search when leaving sites — same reasoning as Logbook above: the
   // box and the results must never disagree, so if you're leaving the tab with
   // a search still active, clear it rather than leaving a stale mismatch behind.
+  if(currentTab==='notes'&&name!=='notes'){ // v808: same rule for the Notes search
+    const ninp=document.getElementById('noteSearchInput');
+    if(ninp&&ninp.value){ninp.value='';document.getElementById('noteSearchClear').style.display='none';renderNotes();}
+  }
   if(currentTab==='sites'&&name!=='sites'){
     const sinp=document.getElementById('siteSearchInput');
     if(sinp.value){
@@ -6926,6 +6933,17 @@ function renderFlightThumbs(){
 function visibleNotesOrdered(){
   return notes.filter(n=>!n._deleted).sort((a,b)=>(a.order??0)-(b.order??0));
 }
+// v808: Notes search - same rules as the Logbook and Sites search: comma or + separates terms, every term
+// must match (title or text). While a search is active the list is a filtered view, so reordering is switched off
+// (a drag would otherwise renumber only the notes on screen and scramble the hidden ones).
+function noteSearchQuery(){const el=document.getElementById('noteSearchInput');return el?el.value.trim():'';}
+function getShownNotes(q=''){
+  q=q.trim();
+  const all=visibleNotesOrdered();
+  if(!q)return all;
+  const terms=q.toLowerCase().split(/[,+]/).map(t=>t.trim()).filter(Boolean);
+  return all.filter(n=>terms.every(t=>(n.title||'').toLowerCase().includes(t)||(n.body||'').toLowerCase().includes(t)));
+}
 // Strips note-formatting syntax down to clean, readable plain text for the compact
 // list-card preview. The full rich render (headers, link pills, checklists, embeds)
 // is built for the detail view where there's room for it; a card only has 3 clamped
@@ -6977,11 +6995,12 @@ function renderNotePhotosStrip(photos, noteId){
 function renderNotes(){
   updateSiteNotesPinnedSub();
   const list=document.getElementById('notesList');if(!list)return;
-  const visibleNotes=visibleNotesOrdered();
-  if(!visibleNotes.length){list.innerHTML='<div class="empty"><div class="empty-icon">📓</div><h3>No notes yet</h3><p>Tap New Note to add a note.</p></div>';return;}
+  const _nq=noteSearchQuery();
+  const visibleNotes=getShownNotes(_nq);
+  if(!visibleNotes.length){list.innerHTML=_nq?'<div class="empty"><div class="empty-icon">📓</div><h3>No results</h3><p>Try a different search.</p></div>':'<div class="empty"><div class="empty-icon">📓</div><h3>No notes yet</h3><p>Tap New Note to add a note.</p></div>';return;}
   list.innerHTML=visibleNotes.map((n,i)=>`
     <div class="note-card" data-nid="${n.id}" data-ni="${i}">
-      <div class="drag-handle" title="Drag to reorder">⠿</div>
+      ${_nq?'':'<div class="drag-handle" title="Drag to reorder">⠿</div>'}
       <div class="note-card-body">
         <div class="note-title">${n.title||'Untitled'}</div>
         <div class="note-preview">${escapeNoteHtml(stripNoteSyntaxForPreview(n.body))}</div>
@@ -9956,7 +9975,8 @@ function showNoteView(nid,siteKey){
   editSiteKey=null;
   document.getElementById('noteViewPrev').style.display='';
   document.getElementById('noteViewNext').style.display='';
-  const visibleNotes=visibleNotesOrdered();
+  let visibleNotes=getShownNotes(noteSearchQuery());
+  if(!visibleNotes.some(n=>n.id===nid))visibleNotes=visibleNotesOrdered(); // opened from somewhere the search doesn't cover
   if(!visibleNotes.length)return;
   const idx=visibleNotes.findIndex(n=>n.id===nid);
   _noteViewIdx=idx>=0?idx:0;
@@ -12273,7 +12293,7 @@ async function saveSiteEdit(){
   scheduleSave();
   closeOverlay('editSiteOverlay');
   renderSiteNotesCardList(false,'',true);
-  showNoteView(null,newName);
+  returnFromSiteNote(); // v808: back to where the site was opened from (the Sites list normally)
   }finally{
     setTimeout(()=>{_saveSiteEditBusy=false;},600);
   }
@@ -12985,7 +13005,11 @@ function wire(){
   });
 
   document.getElementById('fab').addEventListener('click',()=>{
-    if(currentTab==='notes')openNoteModal(null);
+    if(currentTab==='notes'){
+      const ninp=document.getElementById('noteSearchInput'); // v808: a new note must be visible when it is saved, so any search is cleared first
+      if(ninp&&ninp.value){ninp.value='';document.getElementById('noteSearchClear').style.display='none';renderNotes();}
+      openNoteModal(null);
+    }
     else if(currentTab!=='gear')openFlightModal(null);
   });
 
@@ -13366,7 +13390,7 @@ function wire(){
   document.getElementById('cancelSiteEditBtn').addEventListener('click',()=>{
     const wasExisting=_editSiteOriginalName;
     closeOverlay('editSiteOverlay');
-    if(wasExisting)showNoteView(null,wasExisting);
+    if(wasExisting)returnFromSiteNote(); // v808: back to where the site was opened from (the Sites list normally), like the other pages' editors
   });
   document.getElementById('deleteSiteEditBtn').addEventListener('click',deleteSiteFromEdit);
   document.getElementById('esShareBtn').addEventListener('click',()=>{if(_editSiteUuid)shareSite(_editSiteUuid);});
@@ -14254,6 +14278,18 @@ function wire(){
     inp.value='';renderSiteNotesCardList(false,'',true);
     document.getElementById('siteSearchClear').style.display='none';
     document.getElementById('siteMapViewBtn').style.display='flex';
+    inp.focus();
+  });
+
+  // v808: Notes search
+  document.getElementById('noteSearchInput').addEventListener('input',function(){
+    renderNotes();
+    document.getElementById('noteSearchClear').style.display=this.value?'block':'none';
+  });
+  document.getElementById('noteSearchClear').addEventListener('click',()=>{
+    const inp=document.getElementById('noteSearchInput');
+    inp.value='';renderNotes();
+    document.getElementById('noteSearchClear').style.display='none';
     inp.focus();
   });
 
