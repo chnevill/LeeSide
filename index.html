@@ -543,6 +543,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);fon
 .chip.p{background:rgba(160,100,220,.1);border-color:rgba(160,100,220,.2);color:#c090f0}
 .chip.ig{background:rgba(127,227,168,.1);border-color:rgba(127,227,168,.25);color:#7fe3a8;cursor:pointer} /* v801: IGC pill */
 #igcSheet .dc-val{font-size:15px}#igcSheet .dc{padding:11px 13px}#igcSheet .dc-sub{color:var(--text2);font-size:12px;margin-top:1px;white-space:nowrap}
+mark.sh{background:rgba(242,169,46,.34);color:inherit;border-radius:3px;padding:0 1px} /* v810: search-term highlight */
 .fc-notes-preview{margin-top:9px;font-size:var(--fs-sm);color:var(--text2);font-style:italic;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .star-row{display:flex;gap:2px;margin-top:4px}
 .s{font-size:12px;color:var(--gold)}.s.e{color:rgba(255,255,255,.12)}
@@ -1519,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v809';
+const APP_VERSION='v810';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5806,6 +5807,36 @@ function dateMatchesQuery(dateStr,ql){
   ];
   return variants.some(v=>v.toLowerCase().includes(ql));
 }
+// v810: wraps every occurrence of the search terms (comma or + separated, same split the three searches use) in
+// the visible text of a result list. Works on the text nodes of the already-built cards, so it can never break the
+// card's markup, and only ever adds <mark> elements - the stored data and the matching itself are untouched.
+function highlightSearchTerms(container,q){
+  if(!container||!q)return;
+  const terms=[...new Set(q.toLowerCase().split(/[,+]/).map(t=>t.trim()).filter(Boolean))].sort((a,b)=>b.length-a.length);
+  if(!terms.length)return;
+  const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp('('+terms.map(esc).join('|')+')','gi');
+  const test=new RegExp(terms.map(esc).join('|'),'i');
+  const nodes=[];
+  const walker=document.createTreeWalker(container,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
+    if(!n.nodeValue||!test.test(n.nodeValue))return NodeFilter.FILTER_REJECT;
+    const p=n.parentNode;
+    if(p&&p.closest&&p.closest('script,style,mark,textarea,input'))return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT;
+  }});
+  while(walker.nextNode())nodes.push(walker.currentNode);
+  nodes.forEach(n=>{
+    const parts=n.nodeValue.split(re);
+    if(parts.length<2)return;
+    const frag=document.createDocumentFragment();
+    parts.forEach((part,i)=>{
+      if(!part)return;
+      if(i%2===1){const m=document.createElement('mark');m.className='sh';m.textContent=part;frag.appendChild(m);}
+      else frag.appendChild(document.createTextNode(part));
+    });
+    n.parentNode.replaceChild(frag,n);
+  });
+}
 function getShownFlights(q=''){
   q=q.trim();
   let shown=[...flights].filter(f=>!f._deleted).sort((a,b)=>{if(b.date!==a.date)return(b.date||'').localeCompare(a.date||'');return(b.num||0)-(a.num||0);});
@@ -5852,6 +5883,7 @@ function renderFlights(q=''){
     const notesPreview=stripLinkLinesForPreview(f.notes);
     return`<div class="flight-card" data-fid="${f.id}"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:-2px"><div class="fc-num">Flight #${f.num||'—'}</div><div style="display:flex;align-items:center;gap:4px;flex-shrink:0"><div class="fc-date">${fmtDT(f.date,f.time)}</div><button class="fc-star-btn" data-fid="${f.id}" style="background:none;border:none;font-size:24px;cursor:pointer;padding:2px;line-height:1;color:${f.starred?'var(--gold)':'transparent'};text-shadow:${f.starred?'none':'0 0 0 var(--border)'}">${f.starred?'★':'★'}</button></div></div><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px"><div style="flex:1;min-width:0"><div class="fc-site">${currentSiteName(f)}${f.country?' - '+countryNameToAlpha3(f.country):''}</div>${f.launchName?`<div class="fc-sub">↗ ${addWrapPoint(f.launchName)}</div>`:''}${(f.launchR||f.flightR||f.landingR)?`<div class="star-row" style="display:flex;gap:10px;align-items:center;flex-wrap:nowrap"><span style="display:flex;align-items:center;gap:2px"><span style="font-size:12px">🚀</span>${stars(f.launchR||0,'12px')}</span><span style="display:flex;align-items:center;gap:2px"><span style="font-size:12px">🛩️</span>${stars(f.flightR||0,'12px')}</span><span style="display:flex;align-items:center;gap:2px"><span style="font-size:12px">🎯</span>${stars(f.landingR||0,'12px')}</span></div>`:''}</div>${thumb}</div>${chips.length?`<div class="fc-chips">${chips.join('')}</div>`:''}${notesPreview?`<div class="fc-notes-preview">${escapeNoteHtml(notesPreview)}</div>`:''}</div>`;
   }).join('');
+  if(q)highlightSearchTerms(list,q); // v810
 }
 
 // ═══════════════════════════════════════
@@ -7007,6 +7039,7 @@ function renderNotes(){
         ${renderNotePhotosStrip(n.photos, n.id)}
       </div>
     </div>`).join('');
+  if(_nq)highlightSearchTerms(list,_nq); // v810
 }
 
 function linkify(text){
@@ -9611,6 +9644,8 @@ async function renderSiteNotesCardList(force,q='',noFetch=false){
       </div>`:''}
     </div>`;
   }).join('');
+  // v810: highlight the search words in the site names (a wind search like "wind<10" has no words to highlight)
+  if(q&&!windFilter)listEl.querySelectorAll('[data-sitenotecard] .set-lbl > span:first-child').forEach(el=>highlightSearchTerms(el,q));
 
   // Fetch wind in parallel, fill in each card as it resolves — don't block the list on this
   // v746: the nearest SITE_WIND_FIRST cards ask right away; the others ask when they scroll into view
