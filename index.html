@@ -1516,7 +1516,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v805';
+const APP_VERSION='v806';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -6566,7 +6566,7 @@ async function openFlightModal(editId){
     selConditions=f.conditions?[...f.conditions]:[];
     selFT=f.flightTypes?[...f.flightTypes]:[];
     buildPilotDropdown();renderPilotChips();buildCondChips();buildFTChips();
-    flightExPhotos=f.photos?[...f.photos]:[];
+    flightExPhotos=f.photos?f.photos.map(p=>typeof p==='object'&&p?{...p}:p):[];
     plog('openFlightModal: editing flight',f.id,'photos=',flightExPhotos.map(p=>typeof p==='object'?{uuid:p.uuid,deleted:!!p.deleted,hasData:!!p.dataUri}:'string').map(x=>JSON.stringify(x)).join(' | ')||'(none)');
     renderFlightThumbs();
   }
@@ -10183,14 +10183,14 @@ function openNoteModal(editId,siteKey){
     const n=siteNotes[siteKey];
     document.getElementById('nTitle').value=(n&&n.title)||siteKey;
     document.getElementById('nBody').value=(n&&n.body)||'';
-    noteExPhotos=n&&n.photos?[...n.photos]:[];
+    noteExPhotos=n&&n.photos?n.photos.map(p=>typeof p==='object'&&p?{...p}:p):[];
     renderNoteThumbs();
   } else if(editId){
     const n=notes.find(x=>x.id===editId);
     if(n){
       document.getElementById('nTitle').value=n.title||'';
       document.getElementById('nBody').value=n.body||'';
-      noteExPhotos=n.photos?[...n.photos]:[];
+      noteExPhotos=n.photos?n.photos.map(p=>typeof p==='object'&&p?{...p}:p):[];
       renderNoteThumbs();
     }
   }
@@ -10495,7 +10495,7 @@ function openGearDetail(cat,idx){
     document.getElementById('gdRepack').value=g.repack||'';
     document.getElementById('gdThrown').value=g.thrown||'';
   }
-  gearExPhotos=g.photos?[...g.photos]:[];
+  gearExPhotos=g.photos?g.photos.map(p=>typeof p==='object'&&p?{...p}:p):[];
   renderGearThumbs();
   document.getElementById('deleteGearBtn').style.display=idx>=0?'block':'none';
   document.getElementById('deleteGearBtn').textContent='Delete '+(GEAR_CATS.find(c=>c.id===cat)?.label||'Item');
