@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v810';
+const APP_VERSION='v811';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5821,7 +5821,7 @@ function highlightSearchTerms(container,q){
   const walker=document.createTreeWalker(container,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
     if(!n.nodeValue||!test.test(n.nodeValue))return NodeFilter.FILTER_REJECT;
     const p=n.parentNode;
-    if(p&&p.closest&&p.closest('script,style,mark,textarea,input'))return NodeFilter.FILTER_REJECT;
+    if(p&&p.closest&&p.closest('script,style,mark,textarea,input,button,.dc-lbl'))return NodeFilter.FILTER_REJECT;
     return NodeFilter.FILTER_ACCEPT;
   }});
   while(walker.nextNode())nodes.push(walker.currentNode);
@@ -5836,6 +5836,20 @@ function highlightSearchTerms(container,q){
     });
     n.parentNode.replaceChild(frag,n);
   });
+}
+// v810: the search words to highlight in an open detail page - only when it was opened from that page's search results
+// (flights: the swipe list is the search result list; notes: the Notes search; sites: the Sites search, from the Sites list).
+function detailHighlightQuery(type){
+  try{
+    if(type==='flight')return _detailNavList?(document.getElementById('searchInput').value||'').trim():'';
+    if(type==='note')return noteSearchQuery();
+    if(type==='site'){
+      if(_noteViewReturnTo!=='list')return '';
+      const q=(document.getElementById('siteSearchInput').value||'').trim();
+      return(q&&!parseWindFilter(q))?q:'';
+    }
+  }catch(e){}
+  return '';
 }
 function getShownFlights(q=''){
   q=q.trim();
@@ -5963,6 +5977,7 @@ function showDetail(id){
     ${photos}
     <button class="btn btn-gold" id="detailEditBtn">Edit Flight</button>
     <button class="btn btn-ghost" id="detailCloseBtn" style="margin-top:8px">Close</button>`;
+  highlightSearchTerms(document.getElementById('detailContent'),detailHighlightQuery('flight')); // v810
   setTimeout(()=>{_resetViewScroll('detailSheet');},30);
   _tapToEdit(document.querySelector('#detailContent .detail-notes-box'),async()=>{closeOverlay('detailOverlay');await openFlightModal(f.id);const t=document.getElementById('fNotes');if(t)t.focus();}); // v712: straight into the notes editor
   if(!document.getElementById('detailOverlay').classList.contains('open')){
@@ -9913,6 +9928,7 @@ function showNoteView(nid,siteKey){
         <button class="btn btn-ghost" id="noteViewCloseBtn" style="margin:0">Close</button>
       </div>
       <button class="btn" id="noteViewEmergencyBtn" style="margin-top:8px;background:#e05555;color:#fff;border:none">🚨 Emergency</button>`;
+    highlightSearchTerms(document.getElementById('noteViewContent'),detailHighlightQuery('site')); // v810
     // Distance and wind normally arrive pre-cached from visiting the Sites tab first
     // (renderSiteNotesCardList populates both for every site). Opening a site note some
     // other way — e.g. tapping the site name on a flight detail card — bypasses that, so
@@ -10028,6 +10044,7 @@ function showNoteView(nid,siteKey){
       <button class="btn btn-gold" id="noteViewEditBtn" style="margin:0">Edit Note</button>
       <button class="btn btn-ghost" id="noteViewCloseBtn" style="margin:0">Close</button>
     </div>`;
+  highlightSearchTerms(document.getElementById('noteViewContent'),detailHighlightQuery('note')); // v810
   setTimeout(()=>{_resetViewScroll('noteViewSheet');},30);
   document.getElementById('noteViewEditBtn').onclick=()=>{closeOverlay('noteViewOverlay');openNoteModal(n.id);};
   // Tapping the note's title or text opens it for editing, same as Edit Note at the
@@ -13781,7 +13798,9 @@ function wire(){
     const type=item.dataset.checktype,id=item.dataset.checkid;
     const newText=uncheckAllChecklist(type,id);
     if(newText==null)return;
-    item.parentNode.innerHTML=renderNoteRich(newText,{type,id});
+    const host=item.parentNode; // taken first: the line below replaces everything inside it, including item
+    host.innerHTML=renderNoteRich(newText,{type,id});
+    highlightSearchTerms(host,detailHighlightQuery(type)); // v810
   });
   document.getElementById('authLogBtn').addEventListener('click',showAuthLogViewer);
   document.getElementById('brokenPhotosBtn').addEventListener('click',showBrokenPhotosViewer);
