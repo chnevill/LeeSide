@@ -1519,7 +1519,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v808';
+const APP_VERSION='v809';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -12261,8 +12261,9 @@ async function saveSiteEdit(){
     if(btn){btn.disabled=false;btn.textContent=originalText;}
   }
   const existingNote=_editSiteUuid?siteNotesByUuid[_editSiteUuid]:null;
-  const newPhotoObjs=esNewPhotos.map(src=>({uuid:photoHash(src),dataUri:src,updatedAt:Date.now(),deleted:false}));
-  const noteObj=(noteBody||title)?{title:title||newName,body:noteBody,photos:[...esExPhotos,...newPhotoObjs],uuid:existingNote?.uuid||uid(),savedAt:existingNote?.savedAt||Date.now(),updatedAt:Date.now()}:null;
+  // v809: built with combinePhotos(), the same function the note, flight and gear saves use, so a picture added again
+  // after being deleted replaces the old deleted entry instead of sitting beside it with the same ID.
+  const noteObj=(noteBody||title)?{title:title||newName,body:noteBody,photos:combinePhotos(esExPhotos,esNewPhotos),uuid:existingNote?.uuid||uid(),savedAt:existingNote?.savedAt||Date.now(),updatedAt:Date.now()}:null;
 
   // Captured before touchSite overwrites it, so we can tell whether the
   // coordinates actually moved - a fresh hospital search should only run
