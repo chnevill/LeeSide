@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v811';
+const APP_VERSION='v812';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -14320,7 +14320,7 @@ function wire(){
     document.getElementById('searchClear').style.display='none';
     document.getElementById('starFilterBtn').style.display='flex';
     document.getElementById('statsIconBtn').style.display='flex';
-    inp.focus();
+    inp.blur(); // v812: tapping ✕ clears the search and hides the keyboard
   });
 
   document.getElementById('siteSearchInput').addEventListener('input',function(){
@@ -14333,7 +14333,7 @@ function wire(){
     inp.value='';renderSiteNotesCardList(false,'',true);
     document.getElementById('siteSearchClear').style.display='none';
     document.getElementById('siteMapViewBtn').style.display='flex';
-    inp.focus();
+    inp.blur(); // v812: tapping ✕ clears the search and hides the keyboard
   });
 
   // v808: Notes search
@@ -14345,7 +14345,7 @@ function wire(){
     const inp=document.getElementById('noteSearchInput');
     inp.value='';renderNotes();
     document.getElementById('noteSearchClear').style.display='none';
-    inp.focus();
+    inp.blur(); // v812: tapping ✕ clears the search and hides the keyboard
   });
 
   // Star filter button
