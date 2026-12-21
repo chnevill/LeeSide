@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v815';
+const APP_VERSION='v816';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8345,7 +8345,7 @@ function buildDayLabels(axis,granularity,utcOffsetSeconds){
   for(;m<=last;m+=86400000){
     const frac=(m-axis[0])/stepMs;
     const parts=siteInstantToLocalParts(m,utcOffsetSeconds);
-    labels.push({i:frac,text:WEEKDAY_NAMES[parts.dayOfWeek],dateStr:parts.dateStr,percent:(frac/axis.length)*100});
+    labels.push({i:frac,text:WEEKDAY_NAMES[parts.dayOfWeek],dateStr:parts.dateStr,percent:((frac+0.5)/axis.length)*100}); // +0.5: a column's moment is the CENTRE of its box (its time text is centred), not its left edge
   }
   // a start-of-strip part-day shorter than about one column has no room for its name (it would overlap the next day's name)
   if(labels.length>1&&labels[1].i<1.2)labels.shift();
