@@ -194,7 +194,7 @@ mark{background:rgba(242,169,46,0.35);color:var(--text);border-radius:3px;paddin
         <div class="callout-num" style="background:var(--gold)">!</div>
         <div class="callout-body">
           <div class="callout-title" style="color:var(--gold)">Before your first flight — check Settings</div>
-          <div class="callout-desc">Open <strong>Settings ⚙</strong> and set two things before you log anything: <strong>Starting flight number and airtime</strong> (so your logbook continues from your existing total, e.g. 200 flights, 150 hours) and <strong>Units</strong> (altitude in metres or feet, wind speed, distance). These can be changed later.</div>
+          <div class="callout-desc">Open <strong>Settings ⚙</strong> and set two things before you log anything: <strong>Starting flight number and airtime</strong> (so your logbook continues from your existing total, e.g. 200 flights, 150 hours) and <strong>Units</strong> (altitude in metres or feet, wind speed, distance, and the <strong>Vario unit</strong> — m/s, ft/min or ft/s — used for climb and sink on flights imported from an IGC file). These can be changed later.</div>
         </div>
       </div>
       <div class="callout">
@@ -349,6 +349,20 @@ mark{background:rgba(242,169,46,0.35);color:var(--text);border-radius:3px;paddin
         <div class="callout-desc">Tap the Notes field to expand it full screen. Bullet lists, checklists you can tap to check off, headers, warning lines, links and bold text all work here too — see the <strong>Notes</strong> section for the full list.</div>
       </div>
     </div>
+    <div class="callout">
+      <div class="callout-num">📂</div>
+      <div class="callout-body">
+        <div class="callout-title">Import a flight from an IGC file</div>
+        <div class="callout-desc">At the top of Log a Flight, tap <strong>📂 Import from IGC file</strong> and choose the .igc track from your vario or flight app (on Android you can also share the file straight to LeeSide). LeeSide fills in the <strong>date, take-off time, duration, max altitude and distance</strong>. If a saved site is within <strong>3 km</strong> of take-off it picks that site, and if the glider name in the file matches one of your wings it picks that wing. Nothing is saved until you check it and tap <strong>Save</strong>. If a flight at about the same time is already in your logbook, LeeSide asks before importing it again.</div>
+      </div>
+    </div>
+    <div class="callout">
+      <div class="callout-num">📈</div>
+      <div class="callout-body">
+        <div class="callout-title">Flight data on an imported flight</div>
+        <div class="callout-desc">A flight imported from an IGC file shows a <strong>📈 IGC</strong> pill on its card. Tap it to open <strong>Flight data</strong>: launch and landing (altitude and position — <strong>tap either one to open that point on the map</strong>), wind at launch, max altitude, duration, distance, <strong>max climb, max sink</strong> and the share of the flight spent <strong>circling</strong>. Climb and sink use the Vario unit you chose in Settings.</div>
+      </div>
+    </div>
   </div>
   <div class="highlight">
     <strong>Tip:</strong> If you log a new wing or harness name via free text in the flight form, it's automatically added to your Gear list. You can then add full specs to it later in the Gear tab.
@@ -371,28 +385,28 @@ mark{background:rgba(242,169,46,0.35);color:var(--text);border-radius:3px;paddin
       <div class="callout-num">1</div>
       <div class="callout-body">
         <div class="callout-title">Search &amp; wind filtering</div>
-        <div class="callout-desc">The search bar filters your sites by name, country, or note text as you type — same as Logbook's search. It also understands live wind conditions: type <strong>wind&lt;15</strong> to hide anything currently blown out, <strong>gust&lt;20</strong> for gust specifically, or a range like <strong>wind&gt;8 &lt;15</strong> for that sweet soaring band. Combine wind and gust together too — <strong>wind&lt;15, gust&lt;20</strong> — both apply at once.</div>
+        <div class="callout-desc">The search bar filters your sites by name, country, or note text as you type — same as Logbook's search. It also understands live wind conditions: type <strong>wind&lt;15</strong> to hide anything currently blown out, <strong>gust&lt;20</strong> for gust specifically, or a range like <strong>wind&gt;8 &lt;15</strong> for that sweet soaring band. Combine wind and gust together too — <strong>wind&lt;15, gust&lt;20</strong> — both apply at once.<br><br><strong>Several words at once:</strong> separate them with a comma or a <strong>+</strong> — for example <strong>Colombia, ridge</strong> — and a site has to match all of them. The words you searched for are <strong>highlighted</strong> in the results, and in the site's detail page when you open it from the results. Tap the <strong>✕</strong> to clear the search and put the keyboard away.</div>
       </div>
     </div>
     <div class="callout">
       <div class="callout-num">2</div>
       <div class="callout-body">
         <div class="callout-title">Live weather on every card</div>
-        <div class="callout-desc">Current wind speed, direction and gusts, plus a forecast strip. <strong>Tap the small pill</strong> to the left of the forecast strip (shows the current view — 1h, 3h, or day) to cycle between hourly, 3-hourly, and a full week view — swiping the strip scrolls all sites simultaneously. <strong>Tap the wind reading</strong> to open the full forecast on Windy. Set your wind units in Windy once (tap the unit on the left of its wind table) and it will remember them. <strong>Pull down</strong> on the Sites list to refresh the wind and forecast for every site.</div>
+        <div class="callout-desc">Current wind speed, direction and gusts, plus a forecast strip. <strong>Tap the small pill</strong> to the left of the forecast strip (shows the current view — 1h, 3h, or day) to cycle between hourly, 3-hourly, and a full week view — swiping the strip scrolls all sites simultaneously. <strong>Tap the wind reading</strong> to open the full forecast on Windy. Set your wind units in Windy once (tap the unit on the left of its wind table) and it will remember them. <strong>Pull down</strong> on the Sites list to refresh the wind and forecast for every site.<br><br><strong>Reading the strip:</strong> each day's name appears at that site's own <strong>local midnight</strong>, with a weather symbol for that day, and stays pinned while you scroll until the next day's name arrives. A white marker shows <strong>now</strong>; the strip opens with a couple of hours before it, and the colours sit behind their own numbers. Times are always the site's local time, so a site on the other side of the world shows its own day.</div>
       </div>
     </div>
     <div class="callout">
       <div class="callout-num">3</div>
       <div class="callout-body">
         <div class="callout-title">Distance from you</div>
-        <div class="callout-desc">Sites are sorted by distance from your current location.</div>
+        <div class="callout-desc">Sites are sorted by distance from your current location. After the distance, a <strong>country flag</strong> shows which country the site is in — for example <strong>10246 mi away 🇿🇦</strong>. The flag comes from the country LeeSide already stored for the site, so nothing about your own location is sent anywhere. A site with no stored country shows no flag.</div>
       </div>
     </div>
     <div class="callout">
       <div class="callout-num">4</div>
       <div class="callout-body">
         <div class="callout-title">Map View</div>
-        <div class="callout-desc">Tap the <strong>🗺️ map icon</strong> next to search to see every site plotted on one full-screen map — search for a place by name, switch between <strong>Standard, Topo, Dark, Light and Satellite</strong> layers, or toggle on <strong>🪂 Skyways</strong> to see where pilots actually fly based on real flight-track data, and <strong>☀️ Thermals</strong> for a heat-map of where lift tends to actually form. The map remembers your last layer choice and exactly where you left it, per device, so it picks up where you left off instead of resetting every time. Tap a marker to jump straight to that site's detail.<br><br><strong>Season and time of day:</strong> while Skyways or Thermals is on, two small pills appear beside those buttons. The top one steps through <strong>All year, Dec–Feb, Mar–May, Jun–Aug and Sep–Nov</strong>; the bottom one through <strong>All day, Early day, Mid day and Late day</strong> (roughly 4, 7 and 10 hours after sunrise). Tap a pill to move to the next choice — it turns orange while it's filtering. It's a quick way to see which seasons and times of day are actually flyable. The filter applies to both layers, and starts at the current three months and all day every time you turn the first layer on. The same buttons are on the map you use to pick a spot in Edit Site.<br><br><strong>Long-press for coordinates:</strong> press and hold anywhere on the map to drop a <strong>📍 pin</strong> and see its GPS coordinates. Tap the coordinates to copy them. Tap the map to remove the pin.</div>
+        <div class="callout-desc">Tap the <strong>🗺️ map icon</strong> next to search to see every site plotted on one full-screen map — search for a place by name, switch between <strong>Standard, Topo, Dark, Light and Satellite</strong> layers, or toggle on <strong>🪂 Skyways</strong> to see where pilots actually fly based on real flight-track data, and <strong>☀️ Thermals</strong> for a heat-map of where lift tends to actually form. The map remembers your last layer choice and exactly where you left it, per device, so it picks up where you left off instead of resetting every time. Tap a marker to jump straight to that site's detail.<br><br><strong>Season and time of day:</strong> while Skyways or Thermals is on, two small pills appear beside those buttons. The top one steps through <strong>All year, Dec–Feb, Mar–May, Jun–Aug and Sep–Nov</strong>; the bottom one through <strong>All day, Early day, Mid day and Late day</strong> (roughly 4, 7 and 10 hours after sunrise). Tap a pill to move to the next choice — it turns orange while it's filtering. It's a quick way to see which seasons and times of day are actually flyable. The filter applies to both layers, and starts at the current three months and all day every time you turn the first layer on. The same buttons are on the map you use to pick a spot in Edit Site.<br><br><strong>Long-press for coordinates:</strong> press and hold anywhere on the map to drop a <strong>📍 pin</strong> and see its GPS coordinates. Tap the coordinates to copy them. Tap the map to remove the pin.<br><br><strong>FAA VFR Sectional (US):</strong> the <strong>🛩️</strong> button on the map lays the official FAA sectional chart over whichever map you picked. It only draws in the US and only at the closer zoom levels (the map underneath shows when you zoom out), and a note on the map gives the chart's edition date as the FAA service reports it.</div>
       </div>
     </div>
   </div>
@@ -604,6 +618,13 @@ mark{background:rgba(242,169,46,0.35);color:var(--text);border-radius:3px;paddin
       <div class="callout-body">
         <div class="callout-title">Share a note with another LeeSide user</div>
         <div class="callout-desc">Tap the <strong>📤 icon</strong> next to a note's title in Edit Note to send it through your phone's normal share sheet. They import it by tapping <strong>Import Shared Note</strong> at the bottom of their own Notes tab and pasting what you sent — arrives as a brand new, independent note. (Photos not included)</div>
+      </div>
+    </div>
+    <div class="callout">
+      <div class="callout-num">16</div>
+      <div class="callout-body">
+        <div class="callout-title">Search your notes</div>
+        <div class="callout-desc">The search bar at the top of the Notes tab filters your notes by <strong>title and text</strong> as you type. Separate several words with a comma or a <strong>+</strong> — for example <strong>Colombia, launch</strong> — and a note has to match all of them. The words you searched for are <strong>highlighted</strong> in the list and in the note when you open it from the results, and the next and previous arrows in the note move through the results only. While you are searching the drag handles are hidden, because reordering only makes sense in the full list. Tap the <strong>✕</strong> to clear the search and put the keyboard away; the search also clears when you leave the Notes tab.</div>
       </div>
     </div>
   </div>
@@ -859,7 +880,7 @@ mark{background:rgba(242,169,46,0.35);color:var(--text);border-radius:3px;paddin
     <div class="tip">
       <div class="tip-icon">🔍</div>
       <div class="tip-title">Powerful search</div>
-      <div class="tip-desc">The search bar on the Logbook tab searches across site, launch, wing, notes, pilots, conditions, flight types, <strong>launch type</strong>, <strong>country</strong>, <strong>date</strong>, and <strong>flight number</strong> all at once — type a country name, or its 3-letter code to find every flight there, a flight type like "thermal" or "XC" to see how much time you've logged doing that, a date like "1 August" or "Aug 1" to find a flight without needing the exact format shown on the card, or a flight number to jump straight to it. As you type, a summary line appears under the search bar with the flight count and total airtime for everything currently matching — a quick way to answer "how many hours have I logged at this site" or "how much thermal time do I have" without leaving the search box. Tap the ☆ next to the search bar to show only your favorite flights.</div>
+      <div class="tip-desc">The search bar on the Logbook tab searches across site, launch, wing, notes, pilots, conditions, flight types, <strong>launch type</strong>, <strong>country</strong>, <strong>date</strong>, and <strong>flight number</strong> all at once — type a country name, or its 3-letter code to find every flight there, a flight type like "thermal" or "XC" to see how much time you've logged doing that, a date like "1 August" or "Aug 1" to find a flight without needing the exact format shown on the card, or a flight number to jump straight to it. As you type, a summary line appears under the search bar with the flight count and total airtime for everything currently matching — a quick way to answer "how many hours have I logged at this site" or "how much thermal time do I have" without leaving the search box. Tap the ☆ next to the search bar to show only your favorite flights.<br><br><strong>Several words at once:</strong> separate them with a comma or a <strong>+</strong> — <strong>Colombia, video</strong> or <strong>Colombia + video</strong> — and a flight has to match all of them (a space still searches for that exact phrase). The matching words are <strong>highlighted</strong> on the flight cards and on the flight's detail page when you open it from the results. The same works in the Sites and Notes searches.</div>
     </div>
     <div class="tip">
       <div class="tip-icon">📲</div>
