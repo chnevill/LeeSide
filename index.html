@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v818';
+const APP_VERSION='v819';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -9637,7 +9637,7 @@ async function renderSiteNotesCardList(force,q='',noFetch=false){
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span class="set-lbl" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px">
           <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px">🚩 ${name}</span>
-          <span style="font-size:14px;color:var(--text2)">${distKm!==null?fmtDistance(distKm)+' away':'Location unavailable'}</span>
+          <span style="font-size:14px;color:var(--text2)">${distKm!==null?fmtDistance(distKm)+' away<span data-siteflag="'+uuid+'">'+siteFlagText(uuid)+'</span>':'Location unavailable'}</span>
         </span>
         ${coords?(()=>{const[wLat,wLon]=coords.split(',');const wUrl=`https://www.windy.com/${wLat}/${wLon}/wind?${wLat},${wLon},11`;return`<a href="${wUrl}" target="_blank" rel="noopener" data-windslot="${uuid}" onclick="event.stopPropagation();openExternalWithDataCheck(event,'${wUrl}','Windy')" style="color:var(--text3);font-size:var(--fs-sm);text-align:right;text-decoration:none">…<span style="display:block;font-size:12px;color:var(--text2)">Windy ↗</span></a>`;})():`<span data-windslot="${uuid}" style="color:var(--text3);font-size:var(--fs-sm);text-align:right"></span>`}
       </div>
@@ -9891,7 +9891,7 @@ function showNoteView(nid,siteKey){
     // block's height; Android and iOS keep the exact original markup, untouched.
     const isDesktopPlatform=!isAndroid&&!isIOS;
     const buttonsRow=curCoords?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button class="btn btn-ghost" id="noteViewMapBtn" style="margin:0;padding:14px 4px;font-size:15px">🗺️ Map</button><button class="btn btn-ghost" id="noteViewEarthBtn" style="margin:0;padding:14px 4px;font-size:15px">🌍 Earth</button><button class="btn btn-ghost" id="noteViewAirspaceBtn" style="margin:0;padding:14px 4px;font-size:15px">🛩️ Airspace</button></div>`:'';
-    const distRow=`<div id="noteViewDistSlot" class="detail-date" style="margin-bottom:${curCoords?'10px':'0'}">${(distKnown&&curCoords)?fmtDistance(_siteDistCache[_curUuid])+' away':''}</div>`;
+    const distRow=`<div id="noteViewDistSlot" class="detail-date" style="margin-bottom:${curCoords?'10px':'0'}">${(distKnown&&curCoords)?fmtDistance(_siteDistCache[_curUuid])+' away<span data-siteflag="'+_curUuid+'">'+siteFlagText(_curUuid)+'</span>':''}</div>`;
     const headerHtml=isDesktopPlatform?`
       <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border)">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px">
@@ -9931,7 +9931,7 @@ function showNoteView(nid,siteKey){
         _siteDistCache[_curUuid]=distKm;
         if(editSiteKey!==_navKey)return; // navigated away before this resolved
         const slot=document.getElementById('noteViewDistSlot');
-        if(slot)slot.textContent=fmtDistance(distKm)+' away';
+        if(slot){slot.innerHTML=fmtDistance(distKm)+' away<span data-siteflag="'+_curUuid+'">'+siteFlagText(_curUuid)+'</span>';}
       });
     }
     // v761: a forecast that is missing, expired, or WIND_CACHE_MS old or older is asked for again through the SAME function the
@@ -11014,6 +11014,20 @@ Object.keys(COUNTRY_CODE_NAMES).forEach(code=>{
   if(!COUNTRY_ALIASES[name])COUNTRY_ALIASES[name]=[];
   if(!COUNTRY_ALIASES[name].includes(a3))COUNTRY_ALIASES[name].push(a3);
 });
+
+// v819: a country flag after the distance on a site ("10246 mi away 🇿🇦"), on every site that has a stored country.
+// The flag comes from the site's stored country name (reverse of COUNTRY_CODE_NAMES); a site with no stored country (or one not in
+// that list) shows none. Nothing about the phone's own location is sent anywhere for this.
+let _countryNameToCode=null;
+function _codeForCountryName(name){
+  if(!_countryNameToCode){_countryNameToCode={};Object.keys(COUNTRY_CODE_NAMES).forEach(c=>{_countryNameToCode[COUNTRY_CODE_NAMES[c]]=c;});}
+  return _countryNameToCode[name]||null;
+}
+function countryFlagEmoji(code){return String.fromCodePoint(...[...code.toUpperCase()].map(ch=>127397+ch.charCodeAt(0)));}
+function siteFlagText(uuid){
+  const code=_codeForCountryName(siteCountryByUuid[uuid]);
+  return code?' '+countryFlagEmoji(code):'';
+}
 
 // Rate-limited queue for country lookups: Nominatim's usage policy caps this at an
 // absolute 1 request/second, so every lookup — whether triggered by editing a site's
