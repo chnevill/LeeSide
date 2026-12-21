@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v817';
+const APP_VERSION='v818';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8525,7 +8525,9 @@ function renderOneWindBar(containerEl,windData){
   if(_windScrollIsFresh&&bar.nowPercent!=null){
     const nowPx=bar.totalWidthPx*(bar.nowPercent/100);
     const visibleWidth=scrollEl.clientWidth||300;
-    _windScrollLeftPx=Math.max(0,nowPx-visibleWidth*0.35); // a bit of past context visible, mostly future ahead
+    // v818: show about 2.5 hours of past before 'now' (was 35% of the strip's width, which on a 3h strip left 4.5-7.5 h of past). Day strip keeps the old rule.
+    const pastPx=_windGranularity==='day'?visibleWidth*0.35:(2.5/(_windGranularity==='3h'?3:1))*WIND_SEGMENT_PX[_windGranularity];
+    _windScrollLeftPx=Math.max(0,nowPx-pastPx);
     _windScrollIsFresh=false; // only the first card to render computes this; the rest share it via sync
     _windScrollTouchedAt=Date.now();
   }
