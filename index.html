@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v814';
+const APP_VERSION='v815';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8329,40 +8329,26 @@ function computeNowMarkerPercent(axis){
 }
 function buildDayLabels(axis,granularity,utcOffsetSeconds){
   if(granularity!=='1h'&&granularity!=='3h')return[];
-  const markHours=[0]; // v768: one name per day, at local midnight (was every 6 h on 1h and every 12 h on 3h)
-  // Each axis slot lands on a fixed, shared grid of absolute moments (see
-  // buildSharedTimeAxis) - once converted to a specific site's own local
-  // time, that grid won't necessarily line up exactly with a marked hour
-  // like local midnight or noon whenever the site's UTC offset isn't a
-  // multiple of the granularity step (e.g. California at 3h steps never
-  // lands on an exact local :00 or :12 at all). So for each day and each
-  // target hour, mark whichever slot's local time is closest to that
-  // target - within half a step, using circular distance for the wrap
-  // around midnight - rather than requiring an exact match that may never
-  // actually occur for that site.
-  const stepHours=granularity==='3h'?3:1;
+  // v815: a day's name sits exactly at that site's local midnight - before it is the previous day, after it the new day.
+  // The columns are a fixed grid of absolute moments (see buildSharedTimeAxis) so a site's midnight usually falls between two columns;
+  // the label is placed at that exact fractional position (the columns are evenly spaced), never rounded to a column.
+  // (v768 rounded to the nearest column and named it by that column's own date, which put the name on the wrong day for e.g. UTC+2.)
+  if(!axis.length)return[];
+  const stepMs=(granularity==='3h'?3:1)*3600000;
+  const off=(utcOffsetSeconds||0)*1000;
   const labels=[];
-  const seen=new Set();
-  markHours.forEach(targetHour=>{
-    axis.forEach((abs,i)=>{
-      const parts=siteInstantToLocalParts(abs,utcOffsetSeconds);
-      let diff=Math.abs(parts.hours-targetHour);
-      if(diff>12)diff=24-diff;
-      if(diff<=stepHours/2){
-        const key=parts.dateStr+'|'+targetHour;
-        if(!seen.has(key)){
-          seen.add(key);
-          labels.push({i,text:WEEKDAY_NAMES[parts.dayOfWeek],dateStr:parts.dateStr,percent:(i/axis.length)*100});
-        }
-      }
-    });
-  });
-  labels.sort((a,b)=>a.i-b.i);
-  // v768: with one name per day the strip usually starts part-way through a day, so name that first part too
-  if(axis.length&&(!labels.length||labels[0].i>0)){
-    const p0=siteInstantToLocalParts(axis[0],utcOffsetSeconds);
-    labels.unshift({i:0,text:WEEKDAY_NAMES[p0.dayOfWeek],dateStr:p0.dateStr,percent:0});
+  const first=siteInstantToLocalParts(axis[0],utcOffsetSeconds);
+  labels.push({i:0,text:WEEKDAY_NAMES[first.dayOfWeek],dateStr:first.dateStr,percent:0}); // the part-day at the start of the strip
+  const last=axis[axis.length-1];
+  // first local midnight strictly after the first column
+  let m=Math.floor((axis[0]+off)/86400000)*86400000+86400000-off;
+  for(;m<=last;m+=86400000){
+    const frac=(m-axis[0])/stepMs;
+    const parts=siteInstantToLocalParts(m,utcOffsetSeconds);
+    labels.push({i:frac,text:WEEKDAY_NAMES[parts.dayOfWeek],dateStr:parts.dateStr,percent:(frac/axis.length)*100});
   }
+  // a start-of-strip part-day shorter than about one column has no room for its name (it would overlap the next day's name)
+  if(labels.length>1&&labels[1].i<1.2)labels.shift();
   return labels;
 }
 // Finds the closest of a site's own data points to a given shared-axis
