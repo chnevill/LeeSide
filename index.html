@@ -626,6 +626,7 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
 .detail-hero{padding-bottom:18px;border-bottom:1px solid var(--border);margin-bottom:18px}
 .detail-num{font-family:'Syne',sans-serif;font-size:var(--fs-lbl);font-weight:700;letter-spacing:.08em;color:var(--gold);margin-bottom:4px}
 .detail-site{font-family:'Syne',sans-serif;font-weight:800;font-size:26px;line-height:1.15;margin-bottom:6px}
+#noteViewTitle.detail-site{font-size:24px} /* v813: site detail page title 2px smaller (the note, flight and gear detail titles stay 26px) */
 .detail-sub{font-size:var(--fs);color:var(--text2);margin-bottom:5px}
 .detail-date{font-size:var(--fs-sm);color:var(--text2)}
 /* Search-results stat row (Logbook search) - deliberately NOT styled like
@@ -1520,7 +1521,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v812';
+const APP_VERSION='v813';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
