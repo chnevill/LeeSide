@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v816';
+const APP_VERSION='v817';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8322,7 +8322,7 @@ function computeNowMarkerPercent(axis){
   for(let i=0;i<axis.length-1;i++){
     if(now>=axis[i]&&now<axis[i+1]){
       const frac=(now-axis[i])/(axis[i+1]-axis[i]);
-      return((i+frac)/(axis.length-1||1))*100;
+      return((i+frac+0.5)/axis.length)*100; // v817: a column's moment is the CENTRE of its box (was i/(n-1), up to half a column off), same as the day names
     }
   }
   return null;
@@ -8384,7 +8384,7 @@ function buildWindBar(windData){
   if(!sourcePoints.length)return null;
   const points=axis.map(abs=>findNearestByAbs(sourcePoints,abs,toleranceMs));
   if(points.every(p=>!p))return null;
-  const stops=points.map((p,i)=>`${p?windSpeedToColor(p.speed):'transparent'} ${(i/(points.length-1||1)*100).toFixed(1)}%`);
+  const stops=points.map((p,i)=>`${p?windSpeedToColor(p.speed):'transparent'} ${((i+0.5)/points.length*100).toFixed(1)}%`); // v817: each colour is centred on its column's number (was i/(n-1), up to half a column off)
   const speedLabels=points.map(p=>p?`${dirArrow(p.dir)}${Math.round(p.speed)}`:'');
   const gustLabels=points.map(p=>p&&p.gust!=null?Math.round(p.gust):'');
   const timeLabels=axis.map(abs=>{
