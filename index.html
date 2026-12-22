@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v821';
+const APP_VERSION='v822';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5855,7 +5855,7 @@ function getShownFlights(q=''){
   q=q.trim();
   let shown=[...flights].filter(f=>!f._deleted).sort((a,b)=>{if(b.date!==a.date)return(b.date||'').localeCompare(a.date||'');return(b.num||0)-(a.num||0);});
   if(starFilter)shown=shown.filter(f=>f.starred);
-  if(q){const terms=q.toLowerCase().split(/[,+]/).map(t=>t.trim()).filter(Boolean);shown=shown.filter(f=>terms.every(ql=>{const country=f.country||siteCountry[f.site];return['site','launchName','notes','wing','harness','reserve'].some(k=>(f[k]||'').toLowerCase().includes(ql))||(country||'').toLowerCase().includes(ql)||(COUNTRY_ALIASES[country]||[]).some(a=>a.includes(ql))||(f.flyingWith||[]).some(p=>p.toLowerCase().includes(ql))||(f.flightTypes||[]).some(t=>t.toLowerCase().includes(ql))||(f.conditions||[]).some(c=>c.toLowerCase().includes(ql))||(f.launchType||'').includes(ql)||dateMatchesQuery(f.date,ql)||('video'.includes(ql)&&ql.length>=3&&hasVideoLink(f.notes))||String(f.num||'').includes(ql);}));}
+  if(q){const terms=q.toLowerCase().split(/[,+]/).map(t=>t.trim()).filter(Boolean);shown=shown.filter(f=>terms.every(ql=>{const country=f.country||siteCountry[f.site];return['site','launchName','notes','wing','harness','reserve'].some(k=>(f[k]||'').toLowerCase().includes(ql))||(country||'').toLowerCase().includes(ql)||(COUNTRY_ALIASES[country]||[]).some(a=>a.includes(ql))||(f.flyingWith||[]).some(p=>p.toLowerCase().includes(ql))||(f.flightTypes||[]).some(t=>t.toLowerCase().includes(ql))||(f.conditions||[]).some(c=>c.toLowerCase().includes(ql))||(f.launchType||'').includes(ql)||dateMatchesQuery(f.date,ql)||('video'.includes(ql)&&ql.length>=3&&hasVideoLink(f.notes))||('igc'.includes(ql)&&ql.length>=2&&!!f.igc)||String(f.num||'').includes(ql);}));} // v822: 'igc' finds flights with the IGC pill
   return shown;
 }
 function renderFlights(q=''){
