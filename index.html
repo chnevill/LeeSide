@@ -1532,7 +1532,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v829';
+const APP_VERSION='v830';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5794,6 +5794,7 @@ function renderStats(){
     if(def.type==='timeline')renderActivityTimeline('chart-timeline-canvas');
   });
 
+  const tlc=document.getElementById('chart-timeline-canvas');if(tlc)offerTip('statsChart',tlc);
   const bestEl=document.getElementById('chart-best');
   if(bestEl){
     bestEl.querySelectorAll('.flight-card[data-fid]').forEach(card=>{
@@ -6641,6 +6642,8 @@ async function openFlightModal(editId){
   }
   openOverlay('flightOverlay');
   setTimeout(()=>{document.getElementById('flightSheet').scrollTop=0;},30);
+  _tipGroupShown.form=false; // one tip about this form per opening, in this order
+  offerTip('launchType',document.getElementById('launchTypeGroup'));offerTip('windLookup',document.getElementById('fWindSpeed').parentElement);offerTip('videoPills',document.getElementById('fNotes'));
 }
 
 // ═══════════════════════════════════════
@@ -10063,6 +10066,7 @@ function showNoteView(nid,siteKey){
     const _siteTapEdit=()=>{closeOverlay('noteViewOverlay');openEditSiteModal(curName);const t=document.getElementById('esNote');if(t)t.focus();}; // v712: straight into the notes editor
     _tapToEdit(document.querySelector('#noteViewContent .note-view-body'),_siteTapEdit);
     document.getElementById('noteViewEmergencyBtn').onclick=()=>{openEmergencyPage(curName);};
+    offerTip('emergency',document.getElementById('noteViewEmergencyBtn'));
     document.getElementById('noteViewCloseBtn').onclick=()=>{closeOverlay('noteViewOverlay');returnFromSiteNote();};
     openOverlay('noteViewOverlay',()=>{closeOverlay('noteViewOverlay');returnFromSiteNote();});
     setTimeout(()=>{_resetViewScroll('noteViewSheet');},30);
@@ -10313,6 +10317,7 @@ function openNoteModal(editId,siteKey){
   }
   openOverlay('noteOverlay');
   setTimeout(()=>{document.querySelector('#noteOverlay .sheet').scrollTop=0;},30);
+  offerTip('noteFormats',document.getElementById('nBody'));
 }
 function renderNoteThumbs(){
   renderThumbs('noteThumbs',noteExPhotos,noteNewPhotos,
@@ -10830,7 +10835,17 @@ const TIPS={
   mapLayers:{text:'Tap to change the map style: Standard, Topo, Dark, Light or Satellite.',group:'map'},
   pinDir:{text:'Tap for Google Maps directions to the pin.',group:'pin'},
   pinEarth:{text:'Tap to see the pin in Google Earth.',group:'pin'},
-  pinCopy:{text:'Tap the coordinates to copy them.',group:'pin'}
+  pinCopy:{text:'Tap the coordinates to copy them.',group:'pin'},
+  siteSearch:{text:'Search several words at once with a comma or +. Try wind<15 or gust<20 to hide sites that are blown out right now.',group:'general'},
+  noteFormats:{text:'Notes can be formatted: # for a header, - for a bullet, - [ ] for a checklist, **bold**, ! for a red warning line, Label: https://… for a link pill. The User Guide has the full list.',floating:true},
+  statsChart:{text:'Pinch the chart to zoom, drag to pan, and tap a dot to see that flight.'},
+  launchType:{text:'LeeSide pre-selects the launch type you use most at this site. Tap another if this flight was different.',group:'form'},
+  windLookup:{text:'Not sure of the wind? Leave speed, gust and direction blank and LeeSide fills them in from Open-Meteo for that site and time.',group:'form'},
+  videoPills:{text:'Paste a Google Photos, iCloud, GoPro, YouTube or Vimeo link in Notes and it becomes a tappable ▶️ video pill on the flight card.',group:'form'},
+  emergency:{text:'Emergency shows hospitals near this site with directions and a one-tap call, plus your emergency contacts.'},
+  setPre:{text:'Flew before LeeSide? Enter your earlier flights and airtime here so your totals carry on from them.',group:'settings'},
+  setUnits:{text:'Set your units here: altitude, wind speed, flight distance, vario and site distance.',group:'settings'},
+  setPdf:{text:'Export a print-ready PDF logbook, handy for licence progression.',group:'settings'}
 };
 (function(){const st=document.createElement('style');st.textContent='@keyframes leesideTipGlow{0%,100%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 6px 1px color-mix(in srgb,var(--gold) 45%,transparent)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 20px 5px color-mix(in srgb,var(--gold) 80%,transparent)}}@media (prefers-reduced-motion:reduce){[role=status][style*=leesideTipGlow]{animation:none!important}}';document.head.appendChild(st);})(); // a gently pulsing gold glow so the bubble stands out from the page
 const _tipGroupShown={}; // group -> a tip from it has already shown since the group was last reset (the map: per opening of the map; the pin: per dropped pin)
@@ -10890,7 +10905,7 @@ function _tipShow(id,el){
   const b=document.createElement('div');
   b.setAttribute('role','status');
   b.style.cssText='position:fixed;z-index:5000;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:leesideTipGlow 2.2s ease-in-out infinite;display:none';
-  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text}</div><div style="position:relative;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px"><button type="button" data-tiprestart style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Restart tips</button><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer">Got it</button></div>`;
+  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div><div style="position:relative;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px"><button type="button" data-tiprestart style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Restart tips</button><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer">Got it</button></div>`;
   document.body.appendChild(b);
   _tipEl=b;_tipId=id;_tipTarget=el;
   if(TIPS[id].group)_tipGroupShown[TIPS[id].group]=true;
@@ -10922,13 +10937,14 @@ function _tipsRecheck(){
   if(!_tipsOn()||_tipEl||_tipTimer)return;
   const wm=document.getElementById('appWordmark');if(wm&&!_tipCandidates.guide)_tipCandidates.guide=[wm]; // the logo is always there; its tip comes last, after any tip about what is on this screen
   const mb=document.getElementById('siteMapViewBtn');if(mb&&!_tipCandidates.siteMapBtn)_tipCandidates.siteMapBtn=[mb];
+  const ss=document.getElementById('siteSearchInput');if(ss&&!_tipCandidates.siteSearch)_tipCandidates.siteSearch=[ss];
   const igcs=Array.from(document.querySelectorAll('.fc-igc-chip'));if(igcs.length)_tipCandidates.igcPill=igcs;
   if(_chartHasTouch){ // swiping and pulling are touch things; on a PC they mean nothing
     const ce=document.getElementById('content'),sl=document.getElementById('siteNotesCardList');
     if(ce&&!_tipCandidates.swipeTabs)_tipCandidates.swipeTabs=[ce];
     if(sl&&!_tipCandidates.pullSites)_tipCandidates.pullSites=[sl];
   }
-  const rank=k=>k==='guide'?4:k==='swipeTabs'?3:k==='pullSites'?2:k==='siteMapBtn'?1:0; // tips about what is on this screen come first, then the always-there ones (at most one of those per screen visit)
+  const rank=k=>k==='guide'?5:k==='swipeTabs'?4:k==='pullSites'?3:(k==='siteMapBtn'||k==='siteSearch')?1:0; // tips about what is on this screen come first, then the always-there ones (at most one of those per screen visit)
   const id=Object.keys(_tipCandidates).sort((x,y)=>rank(x)-rank(y)).find(k=>!_tipsSeen().includes(k)&&!(TIPS[k].group&&_tipGroupShown[TIPS[k].group])&&_tipFirstUsable(k));
   if(id)offerTip(id,_tipFirstUsable(id));
 }
@@ -10942,6 +10958,8 @@ function openSettings(){
   renderPillPicker();updateStats();
   openOverlay('settingsOverlay',()=>{saveSettings();closeOverlay('settingsOverlay');});
   setTimeout(()=>{document.querySelector('#settingsOverlay .sheet').scrollTop=0;},30);
+  _tipGroupShown.settings=false; // one tip about Settings per opening, in this order
+  offerTip('setPre',document.getElementById('setStartNum').closest('.set-row'));offerTip('setUnits',document.getElementById('setAltUnit').closest('.set-row'));offerTip('setPdf',document.getElementById('exportPdfBtn'));
 }
 function saveSettings(){
   if(settings.varioUnit===undefined)settings.varioUnit='ms'; // v801: default, so opening Settings untouched doesn't count as a change
