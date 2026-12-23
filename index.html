@@ -1398,11 +1398,11 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
   </div>
   <div class="sec-label">Theme</div>
   <div class="set-group">
+    <div class="set-row" id="tdSkyRow" style="cursor:pointer"><span class="set-lbl">☁️ Sky</span><div class="theme-dot" id="tdSky" style="background:#1e3550;border-color:#8ed0f7"></div></div>
     <div class="set-row" id="tdDarkRow" style="cursor:pointer"><span class="set-lbl">🌙 Dark</span><div class="theme-dot" id="tdDark" style="background:#060d1a;border-color:var(--gold)"></div></div>
     <div class="set-row" id="tdLightRow" style="cursor:pointer"><span class="set-lbl">☀️ Light</span><div class="theme-dot" id="tdLight" style="background:#f0f4f8"></div></div>
     <div class="set-row" id="tdHvRow" style="cursor:pointer"><span class="set-lbl">🔆 High Visibility</span><div class="theme-dot" id="tdHv" style="background:#000;display:flex;align-items:center;justify-content:center;font-size:13px;color:yellow">A</div></div>
     <div class="set-row" id="tdTerraRow" style="cursor:pointer"><span class="set-lbl">📜 Terra</span><div class="theme-dot" id="tdTerra" style="background:#f2e8d5;border-color:#a8791a"></div></div>
-    <div class="set-row" id="tdSkyRow" style="cursor:pointer"><span class="set-lbl">☁️ Sky</span><div class="theme-dot" id="tdSky" style="background:#1e3550;border-color:#8ed0f7"></div></div>
   </div>
   <div class="sec-label">Text size</div>
   <div class="set-group">
@@ -1532,7 +1532,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v830';
+const APP_VERSION='v831';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
