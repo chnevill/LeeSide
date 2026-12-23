@@ -1384,6 +1384,18 @@ body.theme-light .star-input button,body.theme-terra .star-input button{color:rg
       </label>
     </div>
   </div>
+  <div class="sec-label" style="margin-top:0">Tips</div>
+  <div class="set-group" style="margin-bottom:16px">
+    <div class="set-row">
+      <span class="set-lbl">💡 Show tips<br><span style="font-size:15px;color:var(--text2);font-weight:400">This device only</span></span>
+      <label style="position:relative;display:inline-block;width:44px;height:26px">
+        <input type="checkbox" id="setShowTips" style="opacity:0;width:0;height:0">
+        <span style="position:absolute;cursor:pointer;inset:0;background:var(--border);border-radius:26px;transition:.3s" id="showTipsTrack"></span>
+        <span style="position:absolute;content:'';height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s" id="showTipsThumb"></span>
+      </label>
+    </div>
+    <div class="set-row" id="tipsResetRow" style="cursor:pointer"><span class="set-lbl" id="tipsResetLbl">🔁 Show all tips again</span></div>
+  </div>
   <div class="sec-label">Theme</div>
   <div class="set-group">
     <div class="set-row" id="tdDarkRow" style="cursor:pointer"><span class="set-lbl">🌙 Dark</span><div class="theme-dot" id="tdDark" style="background:#060d1a;border-color:var(--gold)"></div></div>
@@ -1520,7 +1532,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v823';
+const APP_VERSION='v824';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5053,6 +5065,7 @@ if(isAndroid){
 // TABS
 // ═══════════════════════════════════════
 async function showTab(name){
+  setTimeout(()=>{try{_tipsRecheck();}catch(_){}},1200); // v824: a tip waiting for its screen may be showable now
   // Found 9/30, from Chris: landing at one of only two snapped positions
   // (fully visible or fully past the pills) on every switch meant any
   // partial scroll - pills half-hidden, a very common real position, not
@@ -5514,6 +5527,7 @@ function updateStats(){
     return`<div class="stat-pill${bid?' stat-pill-link':''}"${bid?` data-bestid="${bid}"`:''}><div class="stat-pill-val">${def.compute()}</div><div class="stat-pill-lbl">${def.lbl}</div></div>`;
   }).join('');
   setTimeout(()=>{_programmaticScrollCount=Math.max(0,_programmaticScrollCount-1);},150);
+  { const lp=strip.querySelector('.stat-pill-link'); if(lp)offerTip('bestPill',lp); } // v824
   updatePhotosPendingBanner();
   renderStats();
 }
@@ -9605,6 +9619,7 @@ function _paintSiteWind(uuid,w,staleMs){
     if(!w){slot.innerHTML='<span style="color:var(--text3)">No data</span><span style="display:block;font-size:12px;color:var(--text2)">Windy ↗</span>';} // v701: the Windy link stays visible without a forecast
     else{slot.innerHTML=`<span style="color:var(--gold);font-weight:700;font-size:17px">${weatherEmoji(w.weatherCode)} ${dirArrow(w.dir)} ${w.speed} ${settings.windUnit||'mph'}</span><span style="display:block;position:relative;color:var(--text2);font-size:14px">gust ${w.gust}${staleMs>=WIND_CACHE_MS&&_windLabelOn(siteCoordsByUuid[uuid])?`<span style="position:absolute;right:100%;margin-right:8px;top:50%;transform:translateY(-50%);white-space:nowrap;color:var(--text3);font-size:11px">saved ${_windAgeText(staleMs)}${_windStateNote(siteCoordsByUuid[uuid])}</span>`:''}</span>`;}
   }
+  if(w&&slot)offerTip('windy',slot); // v824
   const accentEl=listEl.querySelector(`[data-windaccent="${uuid}"]`);
   if(accentEl)accentEl.style.background=w?windSpeedToColor(w.speed):'transparent';
   _windDataCache[uuid]=w;
@@ -10026,6 +10041,7 @@ function showNoteView(nid,siteKey){
         window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`,'_blank'); // no Data Saver prompt here, by request
       };
     }
+    if(titleDirEl&&curCoords)offerTip('siteDir',titleDirEl); // v824
     const airspaceBtn=document.getElementById('noteViewAirspaceBtn');
     if(airspaceBtn)airspaceBtn.onclick=()=>{
       const freshCoords=_curUuid?siteCoordsByUuid[_curUuid]:null;
@@ -10773,6 +10789,7 @@ function refreshSettingsFields(){
   setIfNotFocused('setSiteDistUnit',settings.siteDistUnit||settings.distUnit||'km');
   setIfNotFocused('setEmContactName',settings.emContactName||'');
   setIfNotFocused('setEmContactPhone',settings.emContactPhone||'');
+  { const tcb=document.getElementById('setShowTips');if(tcb&&tcb!==active){tcb.checked=_tipsOn();document.getElementById('showTipsTrack').style.background=tcb.checked?'var(--gold)':'var(--border)';document.getElementById('showTipsThumb').style.transform=tcb.checked?'translateX(18px)':'translateX(0)';} } // v824
   // WiFi toggle
   const wifiCb=document.getElementById('setWifiOnly');
   const track=document.getElementById('wifiOnlyTrack');
@@ -10783,6 +10800,76 @@ function refreshSettingsFields(){
     thumb.style.transform=wifiCb.checked?'translateX(18px)':'translateX(0)';
   }
 }
+// v824: tips - a small bubble with a pointer, anchored to something on screen whose behaviour is not obvious ("Tap the weather to open Windy").
+// Each tip shows once, on this device, until "Got it" (or until you use the thing it points at). Settings > Show tips turns them all off.
+// Kept in this browser's own storage, NOT in the synced settings, so tips never touch sync/backup data.
+const TIPS={
+  windy:{text:'Tap the weather to open Windy for this site.'},
+  siteDir:{text:'Tap the site name for driving directions to it.'},
+  bestPill:{text:'Tap a record pill (Duration, Distance, Altitude) to open that flight.'}
+};
+let _tipEl=null,_tipId=null,_tipTarget=null,_tipTimer=null;
+const _tipCandidates={}; // id -> element it would point at, tried again after tab changes / dismissals
+function _tipsOn(){try{return localStorage.getItem('leeside_showTips')!=='0';}catch(_){return true;}}
+function _tipsSeen(){try{const a=JSON.parse(localStorage.getItem('leeside_tipsSeen')||'[]');return Array.isArray(a)?a:[];}catch(_){return[];}}
+function _tipMarkSeen(id){const a=_tipsSeen();if(!a.includes(id)){a.push(id);try{localStorage.setItem('leeside_tipsSeen',JSON.stringify(a));}catch(_){}}}
+function _tipTargetUsable(el){ // on screen, not scrolled off, and not covered by another screen
+  try{
+    if(!el||!el.isConnected)return false;
+    const r=el.getBoundingClientRect();
+    if(r.width<4||r.height<4)return false;
+    if(r.top<50||r.bottom>window.innerHeight-10||r.left<0||r.right>window.innerWidth)return false;
+    const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return !!top&&(top===el||el.contains(top));
+  }catch(_){return false;}
+}
+function _tipHide(){
+  if(_tipTimer){clearTimeout(_tipTimer);_tipTimer=null;}
+  if(_tipEl){_tipEl.remove();_tipEl=null;}
+  if(_tipTarget&&_tipTarget._tipClick){_tipTarget.removeEventListener('click',_tipTarget._tipClick,true);_tipTarget._tipClick=null;}
+  _tipId=null;_tipTarget=null;
+}
+function _tipPlace(){
+  if(!_tipEl)return;
+  if(!_tipTargetUsable(_tipTarget)){_tipEl.style.display='none';return;}
+  _tipEl.style.display='block';
+  const r=_tipTarget.getBoundingClientRect(),bw=_tipEl.offsetWidth,bh=_tipEl.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+  const below=r.bottom+bh+16<vh;
+  const left=Math.max(8,Math.min(r.left+r.width/2-bw/2,vw-bw-8));
+  _tipEl.style.left=left+'px';
+  _tipEl.style.top=(below?r.bottom+10:r.top-bh-10)+'px';
+  const arrow=_tipEl.querySelector('[data-tiparrow]');
+  const ax=Math.max(16,Math.min(r.left+r.width/2-left,bw-16));
+  arrow.style.left=(ax-6)+'px';
+  arrow.style.top=below?'-6px':'';arrow.style.bottom=below?'':'-6px';
+  arrow.style.borderWidth=below?'1px 0 0 1px':'0 1px 1px 0';
+}
+function _tipShow(id,el){
+  if(_tipEl||!_tipsOn()||_tipsSeen().includes(id)||!_tipTargetUsable(el))return;
+  const b=document.createElement('div');
+  b.setAttribute('role','status');
+  b.style.cssText='position:fixed;z-index:5000;max-width:min(270px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);display:none';
+  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text}</div><div style="position:relative;text-align:right;margin-top:6px"><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer">Got it</button></div>`;
+  document.body.appendChild(b);
+  _tipEl=b;_tipId=id;_tipTarget=el;
+  b.querySelector('[data-tipok]').addEventListener('click',e=>{e.stopPropagation();_tipMarkSeen(id);_tipHide();_tipsRecheck();});
+  el._tipClick=()=>{_tipMarkSeen(id);_tipHide();}; // using the thing it points at counts as having learned it (the tap itself still works)
+  el.addEventListener('click',el._tipClick,true);
+  _tipPlace();
+}
+function offerTip(id,el){ // called where a tip's target has just been drawn; waits a moment, then checks it is really there to point at
+  if(!el||!TIPS[id])return;
+  _tipCandidates[id]=el;
+  if(!_tipsOn()||_tipsSeen().includes(id)||_tipEl||_tipTimer)return;
+  _tipTimer=setTimeout(()=>{_tipTimer=null;const t=_tipCandidates[id];if(t&&!_tipEl)_tipShow(id,t);},900);
+}
+function _tipsRecheck(){
+  if(!_tipsOn()||_tipEl||_tipTimer)return;
+  const id=Object.keys(_tipCandidates).find(k=>!_tipsSeen().includes(k)&&_tipTargetUsable(_tipCandidates[k]));
+  if(id)offerTip(id,_tipCandidates[id]);
+}
+let _tipScrollT=null;
+['scroll','resize'].forEach(ev=>window.addEventListener(ev,()=>{if(_tipEl)_tipPlace();else{clearTimeout(_tipScrollT);_tipScrollT=setTimeout(()=>{try{_tipsRecheck();}catch(_){}},500);}},{passive:true,capture:true})); // a tip whose target was off screen shows once it is scrolled into view
 function openSettings(){
   document.querySelectorAll('[data-debugonly]').forEach(el=>{el.style.display=debugMode?'flex':'none';});
   refreshSettingsFields();
@@ -13663,6 +13750,13 @@ function wire(){
     }
     saveSettings();
   });
+  { // v824: Settings > Tips (stored on this device only, never synced)
+    const tcb=document.getElementById('setShowTips');
+    const paintTips=()=>{document.getElementById('showTipsTrack').style.background=tcb.checked?'var(--gold)':'var(--border)';document.getElementById('showTipsThumb').style.transform=tcb.checked?'translateX(18px)':'translateX(0)';};
+    if(tcb)tcb.addEventListener('change',()=>{paintTips();try{localStorage.setItem('leeside_showTips',tcb.checked?'1':'0');}catch(_){}if(!tcb.checked)_tipHide();else _tipsRecheck();});
+    const rr=document.getElementById('tipsResetRow');
+    if(rr)rr.addEventListener('click',()=>{try{localStorage.removeItem('leeside_tipsSeen');localStorage.setItem('leeside_showTips','1');}catch(_){}if(tcb){tcb.checked=true;paintTips();}const l=document.getElementById('tipsResetLbl');if(l){l.textContent='✓ Tips will show again';setTimeout(()=>{l.textContent='🔁 Show all tips again';},2500);}});
+  }
   const wifiCb=document.getElementById('setWifiOnly');
   if(wifiCb){
     wifiCb.addEventListener('change',()=>{
