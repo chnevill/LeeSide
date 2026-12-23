@@ -1532,7 +1532,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v824';
+const APP_VERSION='v826';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8917,6 +8917,7 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     if(!await showConfirm(dataSaverConfirmMsg('Maps'),'Open anyway','warn'))return;
   }
   _siteMapReturnSite=returnToNote||null;
+  _tipGroupShown.map=false; // one tip about the map's controls per opening of the map
   openOverlay('siteMapOverlay',()=>{
     closeOverlay('siteMapOverlay');
     if(_siteMapReturnSite){
@@ -9204,6 +9205,9 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
     siteMapReadingEl.textContent=`${w.lat.toFixed(6)}, ${w.lng.toFixed(6)}`;
     document.getElementById('siteMapPinEarthBtn').style.display='flex'; // v715
     document.getElementById('siteMapPinDirBtn').style.display='flex'; // v716
+    _tipMarkSeen('mapPin');if(_tipId==='mapPin')_tipHide(); // dropping a pin is what that tip teaches
+    _tipGroupShown.pin=false; // one tip about the pin's buttons per dropped pin
+    offerTip('pinDir',document.getElementById('siteMapPinDirBtn'));offerTip('pinEarth',document.getElementById('siteMapPinEarthBtn'));offerTip('pinCopy',siteMapReadingEl);
     if(navigator.vibrate){try{navigator.vibrate(20);}catch(e){}}
   };
   // v715: Earth button next to the dropped pin's coordinates - same Google Earth link as the site detail page
@@ -9283,6 +9287,11 @@ async function openSiteMapView(focusSite,returnToNote,focusPoint){
   // was causing. Forcing a re-measurement right before fitting the view fixes it for real,
   // rather than coincidentally working depending on how fast the modal happens to open.
   map.invalidateSize();
+  // tips about the map's controls, in this order; one shows per opening of the map, the rest wait for next time
+  offerTip('mapSkyways',skywaysBtn);offerTip('mapThermals',thermalsBtn);offerTip('mapSectional',sectionalBtn);
+  offerTip('mapPin',document.getElementById('siteMapContainer'));
+  offerTip('mapSearch',document.getElementById('siteMapSearchInput'));offerTip('mapLayers',layerBtn);
+  setTimeout(()=>{try{_tipsRecheck();}catch(_){}},1500);
   const focusRec=focusSite?sites.find(s=>!s._deleted&&(s.uuid===focusSite||s.name===focusSite)):null;
   _siteMapOpenedFocused=!!((focusRec&&focusRec.coords)||focusPoint); // v675: opened to a specific site/point, so don't recenter on resume
   if(focusRec&&focusRec.coords){
@@ -10806,34 +10815,59 @@ function refreshSettingsFields(){
 const TIPS={
   windy:{text:'Tap the weather to open Windy for this site.'},
   siteDir:{text:'Tap the site name for driving directions to it.'},
-  bestPill:{text:'Tap a record pill (Duration, Distance, Altitude) to open that flight.'}
+  bestPill:{text:'Tap a record pill (Duration, Distance, Altitude) to open that flight.'},
+  guide:{text:'Tap the LeeSide logo to open the User Guide.',inBar:true},
+  siteMapBtn:{text:'Tap the map button to see all your sites on a map.'},
+  mapSkyways:{text:'Skyways: tap to show the routes pilots commonly fly cross-country (data from thermal.kk7.ch).',group:'map'},
+  mapThermals:{text:'Thermals: tap to show a heat-map of where thermals are most likely (data from thermal.kk7.ch).',group:'map'},
+  mapSectional:{text:'Tap to show the FAA VFR Sectional chart (US only). Zoom in to level 8 or closer to see it.',group:'map'},
+  mapPin:{text:'Press and hold anywhere on the map to drop a pin and see its GPS coordinates.',group:'map',floating:true},
+  mapSearch:{text:'Search for a place, or type GPS coordinates to jump straight there.',group:'map',inBar:true},
+  mapLayers:{text:'Tap to change the map style: Standard, Topo, Dark, Light or Satellite.',group:'map'},
+  pinDir:{text:'Tap for Google Maps directions to the pin.',group:'pin'},
+  pinEarth:{text:'Tap to see the pin in Google Earth.',group:'pin'},
+  pinCopy:{text:'Tap the coordinates to copy them.',group:'pin'}
 };
-let _tipEl=null,_tipId=null,_tipTarget=null,_tipTimer=null;
-const _tipCandidates={}; // id -> element it would point at, tried again after tab changes / dismissals
+const _tipGroupShown={}; // group -> a tip from it has already shown since the group was last reset (the map: per opening of the map; the pin: per dropped pin)
+function _tipMode(id){const t=TIPS[id]||{};return t.floating?2:t.inBar?1:0;}
+let _tipEl=null,_tipId=null,_tipTarget=null,_tipTimer=null,_tipIv=null;
+const _tipCandidates={}; // id -> list of elements it could point at (one per site card etc.; the first one actually on screen is used), tried again after tab changes / dismissals
 function _tipsOn(){try{return localStorage.getItem('leeside_showTips')!=='0';}catch(_){return true;}}
 function _tipsSeen(){try{const a=JSON.parse(localStorage.getItem('leeside_tipsSeen')||'[]');return Array.isArray(a)?a:[];}catch(_){return[];}}
 function _tipMarkSeen(id){const a=_tipsSeen();if(!a.includes(id)){a.push(id);try{localStorage.setItem('leeside_tipsSeen',JSON.stringify(a));}catch(_){}}}
-function _tipTargetUsable(el){ // on screen, not scrolled off, and not covered by another screen
+function _tipTargetUsable(el,mode){ // mode: 0 normal, 1 in the top bar (may sit above 50px), 2 floating (a big area such as the map itself) // on screen, not scrolled off, and not covered by another screen
   try{
     if(!el||!el.isConnected)return false;
     const r=el.getBoundingClientRect();
+    if(mode===2){
+      if(r.width<100||r.height<100)return false;
+      const t2=document.elementFromPoint(r.left+r.width/2,r.top+r.height*0.75);
+      return !!t2&&(t2===el||el.contains(t2));
+    }
     if(r.width<4||r.height<4)return false;
-    if(r.top<50||r.bottom>window.innerHeight-10||r.left<0||r.right>window.innerWidth)return false;
+    if(r.top<(mode===1?0:50)||r.bottom>window.innerHeight-10||r.left<0||r.right>window.innerWidth)return false;
     const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     return !!top&&(top===el||el.contains(top));
   }catch(_){return false;}
 }
 function _tipHide(){
   if(_tipTimer){clearTimeout(_tipTimer);_tipTimer=null;}
+  if(_tipIv){clearInterval(_tipIv);_tipIv=null;}
   if(_tipEl){_tipEl.remove();_tipEl=null;}
   if(_tipTarget&&_tipTarget._tipClick){_tipTarget.removeEventListener('click',_tipTarget._tipClick,true);_tipTarget._tipClick=null;}
   _tipId=null;_tipTarget=null;
 }
 function _tipPlace(){
   if(!_tipEl)return;
-  if(!_tipTargetUsable(_tipTarget)){_tipEl.style.display='none';return;}
+  if(!_tipTargetUsable(_tipTarget,_tipMode(_tipId))){_tipEl.style.display='none';return;}
   _tipEl.style.display='block';
   const r=_tipTarget.getBoundingClientRect(),bw=_tipEl.offsetWidth,bh=_tipEl.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+  if(_tipMode(_tipId)===2){ // no single thing to point at: sits over the middle of the area, without an arrow
+    _tipEl.style.left=Math.max(8,Math.min(r.left+r.width/2-bw/2,vw-bw-8))+'px';
+    _tipEl.style.top=Math.max(60,r.top+r.height*0.35-bh/2)+'px';
+    _tipEl.querySelector('[data-tiparrow]').style.display='none';
+    return;
+  }
   const below=r.bottom+bh+16<vh;
   const left=Math.max(8,Math.min(r.left+r.width/2-bw/2,vw-bw-8));
   _tipEl.style.left=left+'px';
@@ -10845,28 +10879,40 @@ function _tipPlace(){
   arrow.style.borderWidth=below?'1px 0 0 1px':'0 1px 1px 0';
 }
 function _tipShow(id,el){
-  if(_tipEl||!_tipsOn()||_tipsSeen().includes(id)||!_tipTargetUsable(el))return;
+  if(_tipEl||!_tipsOn()||_tipsSeen().includes(id)||!_tipTargetUsable(el,_tipMode(id))||(TIPS[id].group&&_tipGroupShown[TIPS[id].group]))return;
   const b=document.createElement('div');
   b.setAttribute('role','status');
   b.style.cssText='position:fixed;z-index:5000;max-width:min(270px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);display:none';
   b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text}</div><div style="position:relative;text-align:right;margin-top:6px"><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer">Got it</button></div>`;
   document.body.appendChild(b);
   _tipEl=b;_tipId=id;_tipTarget=el;
+  if(TIPS[id].group)_tipGroupShown[TIPS[id].group]=true;
+  _tipIv=setInterval(()=>{try{ // follows the target: tucks away while a pop-up covers it, goes away if the target was redrawn or removed
+    if(!_tipEl)return;
+    if(!_tipTarget||!_tipTarget.isConnected){_tipHide();_tipsRecheck();return;}
+    _tipPlace();
+  }catch(_){}},400);
   b.querySelector('[data-tipok]').addEventListener('click',e=>{e.stopPropagation();_tipMarkSeen(id);_tipHide();_tipsRecheck();});
-  el._tipClick=()=>{_tipMarkSeen(id);_tipHide();}; // using the thing it points at counts as having learned it (the tap itself still works)
-  el.addEventListener('click',el._tipClick,true);
+  if(!TIPS[id].floating){ // (a floating tip's own action - the long press - marks it seen where it happens)
+    el._tipClick=()=>{_tipMarkSeen(id);_tipHide();}; // using the thing it points at counts as having learned it (the tap itself still works)
+    el.addEventListener('click',el._tipClick,true);
+  }
   _tipPlace();
 }
+function _tipFirstUsable(id){return (_tipCandidates[id]||[]).find(x=>_tipTargetUsable(x,_tipMode(id)));}
 function offerTip(id,el){ // called where a tip's target has just been drawn; waits a moment, then checks it is really there to point at
   if(!el||!TIPS[id])return;
-  _tipCandidates[id]=el;
-  if(!_tipsOn()||_tipsSeen().includes(id)||_tipEl||_tipTimer)return;
-  _tipTimer=setTimeout(()=>{_tipTimer=null;const t=_tipCandidates[id];if(t&&!_tipEl)_tipShow(id,t);},900);
+  const list=(_tipCandidates[id]=(_tipCandidates[id]||[]).filter(x=>x.isConnected&&x!==el));list.push(el);
+  if(!_tipsOn()||_tipsSeen().includes(id)||_tipEl||_tipTimer||(TIPS[id].group&&_tipGroupShown[TIPS[id].group]))return;
+  _tipTimer=setTimeout(()=>{_tipTimer=null;const t=_tipFirstUsable(id);if(t&&!_tipEl)_tipShow(id,t);},900);
 }
 function _tipsRecheck(){
   if(!_tipsOn()||_tipEl||_tipTimer)return;
-  const id=Object.keys(_tipCandidates).find(k=>!_tipsSeen().includes(k)&&_tipTargetUsable(_tipCandidates[k]));
-  if(id)offerTip(id,_tipCandidates[id]);
+  const wm=document.getElementById('appWordmark');if(wm&&!_tipCandidates.guide)_tipCandidates.guide=[wm]; // the logo is always there; its tip comes last, after any tip about what is on this screen
+  const mb=document.getElementById('siteMapViewBtn');if(mb&&!_tipCandidates.siteMapBtn)_tipCandidates.siteMapBtn=[mb];
+  const rank=k=>k==='guide'?2:k==='siteMapBtn'?1:0; // the logo and the Sites map button are always there, so their tips wait behind tips about what is on this screen
+  const id=Object.keys(_tipCandidates).sort((x,y)=>rank(x)-rank(y)).find(k=>!_tipsSeen().includes(k)&&!(TIPS[k].group&&_tipGroupShown[TIPS[k].group])&&_tipFirstUsable(k));
+  if(id)offerTip(id,_tipFirstUsable(id));
 }
 let _tipScrollT=null;
 ['scroll','resize'].forEach(ev=>window.addEventListener(ev,()=>{if(_tipEl)_tipPlace();else{clearTimeout(_tipScrollT);_tipScrollT=setTimeout(()=>{try{_tipsRecheck();}catch(_){}},500);}},{passive:true,capture:true})); // a tip whose target was off screen shows once it is scrolled into view
