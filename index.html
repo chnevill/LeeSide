@@ -1520,7 +1520,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v822';
+const APP_VERSION='v823';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -8327,6 +8327,30 @@ function computeNowMarkerPercent(axis){
   }
   return null;
 }
+// v823: wide screen with a mouse (a PC / laptop window), not a phone or tablet in either orientation.
+// There the forecast strips fit (or nearly fit) on screen, so day names are NOT pinned while scrolling: each sits centred on its day's local noon.
+function _windWide(){try{return window.matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches;}catch(_){return false;}}
+function buildMiddayDayLabels(axis,granularity,utcOffsetSeconds){
+  if(granularity!=='1h'&&granularity!=='3h')return[];
+  if(!axis.length)return[];
+  const stepMs=(granularity==='3h'?3:1)*3600000;
+  const segPx=granularity==='3h'?52:42;
+  const off=(utcOffsetSeconds||0)*1000;
+  const n=axis.length,last=axis[n-1];
+  const labels=[];
+  // a column's moment is the CENTRE of its box, so a moment t sits at frac=(t-axis[0])/stepMs+0.5 columns from the strip's left edge (as the midnight labels)
+  for(let m=Math.floor((axis[0]+off)/86400000)*86400000-off;m<=last+stepMs;m+=86400000){
+    const lo=Math.max(0,(m-axis[0])/stepMs+0.5),hi=Math.min(n,(m+86400000-axis[0])/stepMs+0.5);
+    if(hi<=lo)continue;
+    if((hi-lo)*segPx<120)continue; // too little of this day on the strip for its name to fit
+    const noon=(m+43200000-axis[0])/stepMs+0.5;
+    const half=58/segPx; // half the widest name+icon, in columns
+    const centre=Math.min(hi-half,Math.max(lo+half,noon)); // noon, kept inside the part of the day that is on the strip (so the name never runs off an end)
+    const parts=siteInstantToLocalParts(m+43200000,utcOffsetSeconds);
+    labels.push({i:centre,text:WEEKDAY_NAMES[parts.dayOfWeek],dateStr:parts.dateStr,percent:(centre/n)*100,centred:true});
+  }
+  return labels;
+}
 function buildDayLabels(axis,granularity,utcOffsetSeconds){
   if(granularity!=='1h'&&granularity!=='3h')return[];
   // v815: a day's name sits exactly at that site's local midnight - before it is the previous day, after it the new day.
@@ -8391,7 +8415,7 @@ function buildWindBar(windData){
     const parts=siteInstantToLocalParts(abs,utcOffsetSeconds);
     return _windGranularity==='day'?WEEKDAY_NAMES[parts.dayOfWeek].slice(0,3):fmtSiteHourLabel(parts.hours);
   });
-  const dayLabels=buildDayLabels(axis,_windGranularity,utcOffsetSeconds);
+  const dayLabels=_windWide()?buildMiddayDayLabels(axis,_windGranularity,utcOffsetSeconds):buildDayLabels(axis,_windGranularity,utcOffsetSeconds);
   const totalWidthPx=points.length*WIND_SEGMENT_PX[_windGranularity];
   const nowPercent=computeNowMarkerPercent(axis);
   return{gradient:`linear-gradient(to right, ${stops.join(', ')})`,speedLabels,gustLabels,timeLabels,dayLabels,totalWidthPx,nowPercent};
@@ -8417,6 +8441,7 @@ function refreshAllWindBars(){
 // (Earlier tries: CSS sticky v575 did not draw on the Pixel; a separate per-frame JS pass lagged the bars.)
 function _pinDayLabels(scrollEl){
   try{
+    if(_windWide())return; // v823: PC layout - names sit centred on their day's noon, not pinned
     const sp=scrollEl.querySelectorAll('[data-daylabel]');
     const n=sp.length;if(!n)return;
     const sl=scrollEl.scrollLeft;
@@ -8502,8 +8527,14 @@ function renderOneWindBar(containerEl,windData){
   const scrollEl=containerEl.querySelector('[data-windscroll]');
   if(!scrollEl)return;
   if(!bar){scrollEl.innerHTML=`<div style="color:var(--text3);font-size:12px;padding:4px 0">${windData&&windData.partial?'Hourly forecast unavailable right now':'No forecast data'}</div>`;return;}
+  // v823: on a wide screen the day view stretches to fill the card (the 1h/3h strips already scroll)
+  let widthPx=bar.totalWidthPx;
+  if(_windWide()&&_windGranularity==='day'){
+    if(scrollEl.clientWidth>0)widthPx=Math.max(widthPx,scrollEl.clientWidth);
+    else if(!scrollEl._fitRetry){scrollEl._fitRetry=true;requestAnimationFrame(()=>{scrollEl._fitRetry=false;if(scrollEl.clientWidth>0)refreshAllWindBars();});}
+  }
   scrollEl.innerHTML=`
-    <div style="width:${bar.totalWidthPx}px">
+    <div style="width:${widthPx}px">
       <div style="position:relative;height:19px;border-radius:5px;background:${bar.gradient}">
         ${bar.nowPercent!=null?`<div style="position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;left:${bar.nowPercent.toFixed(2)}%;box-shadow:0 0 3px rgba(0,0,0,.6)"></div>`:''}
         <div style="display:flex;height:100%;align-items:center">
@@ -8517,13 +8548,13 @@ function renderOneWindBar(containerEl,windData){
         ${bar.timeLabels.map(t=>`<span style="flex:1;text-align:center;font-size:11px;color:var(--text2);white-space:nowrap">${t}</span>`).join('')}
       </div>
       ${bar.dayLabels.length?`<div style="position:relative;height:21px;margin-top:1px;overflow:hidden">
-        ${bar.dayLabels.map(d=>`<span data-daylabel style="position:absolute;left:${d.percent.toFixed(2)}%;font-size:14px;line-height:21px;font-weight:700;color:var(--text2);white-space:nowrap">${d.text}${(()=>{const dc=(windData.daily||[]).find(x=>x.date===d.dateStr);const em=dc&&dc.code!=null?weatherEmoji(dc.code):'';return em?' <span style="font-size:17px;vertical-align:-1px">'+em+'</span>':'';})()}</span>`).join('')}
+        ${bar.dayLabels.map(d=>`<span data-daylabel style="position:absolute;left:${d.percent.toFixed(2)}%;${d.centred?'transform:translateX(-50%);':''}font-size:14px;line-height:21px;font-weight:700;color:var(--text2);white-space:nowrap">${d.text}${(()=>{const dc=(windData.daily||[]).find(x=>x.date===d.dateStr);const em=dc&&dc.code!=null?weatherEmoji(dc.code):'';return em?' <span style="font-size:17px;vertical-align:-1px">'+em+'</span>':'';})()}</span>`).join('')}
       </div>`:''}
       ${windData.hourlyAt&&Date.now()-windData.hourlyAt>=300000?`<div style="font-size:11px;color:var(--text3);margin-top:3px;white-space:nowrap">Hourly forecast from ${_windAgeText(Date.now()-windData.hourlyAt)}</div>`:''}
     </div>`;
   if(!_windScrollIsFresh&&_windScrollTouchedAt&&Date.now()-_windScrollTouchedAt>WIND_SLIDER_STALE_MS)_windScrollIsFresh=true; // position is old - go back to now
   if(_windScrollIsFresh&&bar.nowPercent!=null){
-    const nowPx=bar.totalWidthPx*(bar.nowPercent/100);
+    const nowPx=widthPx*(bar.nowPercent/100);
     const visibleWidth=scrollEl.clientWidth||300;
     // v818: show about 2.5 hours of past before 'now' (was 35% of the strip's width, which on a 3h strip left 4.5-7.5 h of past). Day strip keeps the old rule.
     const pastPx=_windGranularity==='day'?visibleWidth*0.35:(2.5/(_windGranularity==='3h'?3:1))*WIND_SEGMENT_PX[_windGranularity];
@@ -14529,6 +14560,10 @@ function wire(){
   // necessarily firing a scroll event, plus ordinary resize/rotation.
   window.addEventListener('resize',_scheduleNavGradientSync,{passive:true});
   window.addEventListener('resize',_syncScreenMin,{passive:true}); // v654
+  { // v823: re-lay the forecast strips when the window crosses the PC/phone breakpoint or (day view) changes width
+    let _wt=null,_lastWide=_windWide(),_lastW=window.innerWidth;
+    window.addEventListener('resize',()=>{clearTimeout(_wt);_wt=setTimeout(()=>{const w=_windWide();if(w!==_lastWide||(w&&_windGranularity==='day'&&window.innerWidth!==_lastW)){_lastWide=w;_lastW=window.innerWidth;try{refreshAllWindBars();}catch(_){}}else _lastW=window.innerWidth;},150);},{passive:true});
+  }
   // visualViewport fires specifically for on-screen size changes (address
   // bar collapsing, etc.) more reliably than plain window resize does for
   // this exact case on some mobile browsers - cheap to also listen on it
