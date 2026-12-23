@@ -1423,16 +1423,12 @@ body.theme-light .star-input button{color:rgba(0,0,0,0.2)}
     <div class="set-row"><span class="set-lbl">Flights before LeeSide</span><input type="number" id="setStartNum" inputmode="numeric"></div>
     <div class="set-row"><span class="set-lbl">Airtime before LeeSide</span><div style="display:flex;align-items:center;gap:6px"><input type="number" id="setPreH" inputmode="numeric" style="background:none;border:none;color:var(--gold);font-family:'Syne',sans-serif;font-weight:700;font-size:17px;text-align:right;width:50px;outline:none"><span style="color:var(--text3);font-size:13px">h</span><input type="number" id="setPreM" inputmode="numeric" min="0" max="59" style="background:none;border:none;color:var(--gold);font-family:'Syne',sans-serif;font-weight:700;font-size:17px;text-align:right;width:44px;outline:none"><span style="color:var(--text3);font-size:13px">m</span></div></div>
   </div>
-  <div class="sec-label">Units</div>
-  <div class="set-group">
-    <div class="set-row"><span class="set-lbl">Altitude unit</span><select class="sel-inline" id="setAltUnit"><option value="m">metres (m)</option><option value="ft">feet (ft)</option></select></div>
-    <div class="set-row"><span class="set-lbl">Wind speed unit</span><select class="sel-inline" id="setWindUnit"><option value="mph">mph</option><option value="kph">kph</option><option value="kts">knots</option></select></div>
-    <div class="set-row"><span class="set-lbl">Flight distance unit</span><select class="sel-inline" id="setDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
-    <div class="set-row"><span class="set-lbl">Vario unit</span><select class="sel-inline" id="setVarioUnit"><option value="ms">m/s</option><option value="fpm">ft/min</option><option value="fps">ft/s</option></select></div>
-    <div class="set-row"><span class="set-lbl">Site distance unit</span><select class="sel-inline" id="setSiteDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
-  </div>
-  <div class="sec-label">Tags</div>
+  <div class="sec-label">Units &amp; Tags</div>
   <div class="set-group" style="margin-bottom:16px">
+    <div class="set-row" id="openUnitsBtn" style="cursor:pointer">
+      <span class="set-lbl">📏 Edit Units</span>
+      <span style="color:var(--text2)">→</span>
+    </div>
     <div class="set-row" id="openCondManagerBtn" style="cursor:pointer">
       <span class="set-lbl">☁️ Edit Conditions</span>
       <span style="color:var(--text2)">→</span>
@@ -1481,6 +1477,20 @@ body.theme-light .star-input button{color:rgba(0,0,0,0.2)}
   <div class="set-group" id="pilotManagerList"></div>
   <div class="add-row" style="margin-top:14px"><input type="text" id="newPilotManagerInput" placeholder="Add new pilot…"><button id="addPilotManagerBtn">+ Add</button></div>
   <button class="btn btn-ghost" id="pilotManagerCloseBtn" style="margin-top:16px">Close</button>
+</div>
+</div>
+<div class="overlay" id="unitsOverlay">
+<div class="sheet" id="unitsSheet">
+  <div class="handle"></div>
+  <div class="sheet-title">Units</div>
+  <div class="set-group">
+    <div class="set-row"><span class="set-lbl">Altitude unit</span><select class="sel-inline" id="setAltUnit"><option value="m">metres (m)</option><option value="ft">feet (ft)</option></select></div>
+    <div class="set-row"><span class="set-lbl">Wind speed unit</span><select class="sel-inline" id="setWindUnit"><option value="mph">mph</option><option value="kph">kph</option><option value="kts">knots</option></select></div>
+    <div class="set-row"><span class="set-lbl">Flight distance unit</span><select class="sel-inline" id="setDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
+    <div class="set-row"><span class="set-lbl">Vario unit</span><select class="sel-inline" id="setVarioUnit"><option value="ms">m/s</option><option value="fpm">ft/min</option><option value="fps">ft/s</option></select></div>
+    <div class="set-row"><span class="set-lbl">Site distance unit</span><select class="sel-inline" id="setSiteDistUnit"><option value="km">km</option><option value="mi">miles</option></select></div>
+  </div>
+  <button class="btn btn-ghost" id="unitsCloseBtn" style="margin-top:16px">Close</button>
 </div>
 </div>
 <div class="overlay" id="condManagerOverlay">
@@ -1532,7 +1542,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v832';
+const APP_VERSION='v833';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -10845,7 +10855,7 @@ const TIPS={
   videoPills:{text:'Paste a Google Photos, iCloud, GoPro, YouTube or Vimeo link in Notes and it becomes a tappable ▶️ video pill on the flight card.',group:'form'},
   emergency:{text:'Emergency shows hospitals near this site with directions and a one-tap call, plus your emergency contacts.'},
   setPre:{text:'Flew before LeeSide? Enter your earlier flights and airtime here so your totals carry on from them.',group:'settings'},
-  setUnits:{text:'Set your units here: altitude, wind speed, flight distance, vario and site distance.',group:'settings'},
+  setUnits:{text:'Tap Edit Units to set your units: altitude, wind speed, flight distance, vario and site distance.',group:'settings'},
   setPdf:{text:'Export a print-ready PDF logbook, handy for licence progression.',group:'settings'}
 };
 (function(){const st=document.createElement('style');st.textContent='@keyframes leesideTipGlow{0%,100%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 6px 1px color-mix(in srgb,var(--gold) 45%,transparent)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 20px 5px color-mix(in srgb,var(--gold) 80%,transparent)}}@media (prefers-reduced-motion:reduce){[role=status][style*=leesideTipGlow]{animation:none!important}}';document.head.appendChild(st);})(); // a gently pulsing gold glow so the bubble stands out from the page
@@ -10960,7 +10970,7 @@ function openSettings(){
   openOverlay('settingsOverlay',()=>{saveSettings();closeOverlay('settingsOverlay');});
   setTimeout(()=>{document.querySelector('#settingsOverlay .sheet').scrollTop=0;},30);
   _tipGroupShown.settings=false; // one tip about Settings per opening, in this order
-  offerTip('setPre',document.getElementById('setStartNum').closest('.set-row'));offerTip('setUnits',document.getElementById('setAltUnit').closest('.set-row'));offerTip('setPdf',document.getElementById('exportPdfBtn'));
+  offerTip('setPre',document.getElementById('setStartNum').closest('.set-row'));offerTip('setUnits',document.getElementById('openUnitsBtn'));offerTip('setPdf',document.getElementById('exportPdfBtn'));
 }
 function saveSettings(){
   if(settings.varioUnit===undefined)settings.varioUnit='ms'; // v801: default, so opening Settings untouched doesn't count as a change
@@ -13883,6 +13893,10 @@ function wire(){
   document.getElementById('fontScaleSlider').addEventListener('input',function(){applyFontScale(parseFloat(this.value));settings.fieldTs=settings.fieldTs||{};settings.fieldTs.fontScale=Date.now();settings.updatedAt=Date.now();scheduleSave();});
 
 
+  document.getElementById('openUnitsBtn').addEventListener('click',()=>{
+    setTimeout(()=>{refreshSettingsFields();openOverlay('unitsOverlay');},0);
+  });
+  document.getElementById('unitsCloseBtn').addEventListener('click',()=>closeOverlay('unitsOverlay'));
   document.getElementById('openCondManagerBtn').addEventListener('click',()=>{
     setTimeout(()=>{
       renderCondManager();
