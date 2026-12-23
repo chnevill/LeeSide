@@ -1532,7 +1532,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v827';
+const APP_VERSION='v829';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -5065,6 +5065,7 @@ if(isAndroid){
 // TABS
 // ═══════════════════════════════════════
 async function showTab(name){
+  _tipGroupShown.general=false; // one of the always-there tips per screen visit
   setTimeout(()=>{try{_tipsRecheck();}catch(_){}},1200); // v824: a tip waiting for its screen may be showable now
   // Found 9/30, from Chris: landing at one of only two snapped positions
   // (fully visible or fully past the pills) on every switch meant any
@@ -10816,8 +10817,11 @@ const TIPS={
   windy:{text:'Tap the weather to open Windy for this site.'},
   siteDir:{text:'Tap the site name for driving directions to it.'},
   bestPill:{text:'Tap a record pill (Duration, Distance, Altitude) to open that flight.'},
-  guide:{text:'Tap the LeeSide logo to open the User Guide.',inBar:true},
-  siteMapBtn:{text:'Tap the map button to see all your sites on a map.'},
+  guide:{text:'Tap the LeeSide logo to open the User Guide.',inBar:true,group:'general'},
+  siteMapBtn:{text:'Tap the map button to see all your sites on a map.',group:'general'},
+  swipeTabs:{text:'Swipe left or right to switch between Logbook, Sites, Notes and Gear.',group:'general',floating:true},
+  pullSites:{text:'Pull down on the list to refresh the wind and forecasts.',group:'general',floating:true},
+  igcPill:{text:'Tap the 📈 IGC pill to open this flight\'s data: launch and landing, wind, max altitude, climb and more.'},
   mapSkyways:{text:'Skyways: tap to show the routes pilots commonly fly cross-country (data from thermal.kk7.ch).',group:'map'},
   mapThermals:{text:'Thermals: tap to show a heat-map of where thermals are most likely (data from thermal.kk7.ch).',group:'map'},
   mapSectional:{text:'Tap to show the FAA VFR Sectional chart (US only). Zoom in to level 8 or closer to see it.',group:'map'},
@@ -10828,6 +10832,7 @@ const TIPS={
   pinEarth:{text:'Tap to see the pin in Google Earth.',group:'pin'},
   pinCopy:{text:'Tap the coordinates to copy them.',group:'pin'}
 };
+(function(){const st=document.createElement('style');st.textContent='@keyframes leesideTipGlow{0%,100%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 6px 1px color-mix(in srgb,var(--gold) 45%,transparent)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 20px 5px color-mix(in srgb,var(--gold) 80%,transparent)}}@media (prefers-reduced-motion:reduce){[role=status][style*=leesideTipGlow]{animation:none!important}}';document.head.appendChild(st);})(); // a gently pulsing gold glow so the bubble stands out from the page
 const _tipGroupShown={}; // group -> a tip from it has already shown since the group was last reset (the map: per opening of the map; the pin: per dropped pin)
 function _tipMode(id){const t=TIPS[id]||{};return t.floating?2:t.inBar?1:0;}
 let _tipEl=null,_tipId=null,_tipTarget=null,_tipTimer=null,_tipIv=null;
@@ -10840,8 +10845,9 @@ function _tipTargetUsable(el,mode){ // mode: 0 normal, 1 in the top bar (may sit
     if(!el||!el.isConnected)return false;
     const r=el.getBoundingClientRect();
     if(mode===2){
-      if(r.width<100||r.height<100)return false;
-      const t2=document.elementFromPoint(r.left+r.width/2,r.top+r.height*0.75);
+      const vt=Math.max(r.top,60),vb=Math.min(r.bottom,window.innerHeight-10); // only the part of it that is on screen counts
+      if(r.width<100||vb-vt<100)return false;
+      const t2=document.elementFromPoint(r.left+r.width/2,vt+(vb-vt)*0.75);
       return !!t2&&(t2===el||el.contains(t2));
     }
     if(r.width<4||r.height<4)return false;
@@ -10864,7 +10870,8 @@ function _tipPlace(){
   const r=_tipTarget.getBoundingClientRect(),bw=_tipEl.offsetWidth,bh=_tipEl.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
   if(_tipMode(_tipId)===2){ // no single thing to point at: sits over the middle of the area, without an arrow
     _tipEl.style.left=Math.max(8,Math.min(r.left+r.width/2-bw/2,vw-bw-8))+'px';
-    _tipEl.style.top=Math.max(60,r.top+r.height*0.35-bh/2)+'px';
+    const vt=Math.max(r.top,60),vb=Math.min(r.bottom,vh-10);
+    _tipEl.style.top=Math.max(60,vt+(vb-vt)*0.35-bh/2)+'px';
     _tipEl.querySelector('[data-tiparrow]').style.display='none';
     return;
   }
@@ -10875,15 +10882,15 @@ function _tipPlace(){
   const arrow=_tipEl.querySelector('[data-tiparrow]');
   const ax=Math.max(16,Math.min(r.left+r.width/2-left,bw-16));
   arrow.style.left=(ax-6)+'px';
-  arrow.style.top=below?'-6px':'';arrow.style.bottom=below?'':'-6px';
-  arrow.style.borderWidth=below?'1px 0 0 1px':'0 1px 1px 0';
+  arrow.style.top=below?'-7px':'';arrow.style.bottom=below?'':'-7px';
+  arrow.style.borderWidth=below?'2px 0 0 2px':'0 2px 2px 0';
 }
 function _tipShow(id,el){
   if(_tipEl||!_tipsOn()||_tipsSeen().includes(id)||!_tipTargetUsable(el,_tipMode(id))||(TIPS[id].group&&_tipGroupShown[TIPS[id].group]))return;
   const b=document.createElement('div');
   b.setAttribute('role','status');
-  b.style.cssText='position:fixed;z-index:5000;max-width:min(270px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);display:none';
-  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text}</div><div style="position:relative;display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:6px"><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer">Got it</button></div>`;
+  b.style.cssText='position:fixed;z-index:5000;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:leesideTipGlow 2.2s ease-in-out infinite;display:none';
+  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text}</div><div style="position:relative;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px"><button type="button" data-tiprestart style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Restart tips</button><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer">Got it</button></div>`;
   document.body.appendChild(b);
   _tipEl=b;_tipId=id;_tipTarget=el;
   if(TIPS[id].group)_tipGroupShown[TIPS[id].group]=true;
@@ -10893,6 +10900,10 @@ function _tipShow(id,el){
     _tipPlace();
   }catch(_){}},400);
   b.querySelector('[data-tipoff]').addEventListener('click',e=>{e.stopPropagation();try{localStorage.setItem('leeside_showTips','0');}catch(_){}_tipHide();}); // same switch as Settings > Tips (this device only); it can be turned back on there
+  b.querySelector('[data-tiprestart]').addEventListener('click',e=>{e.stopPropagation(); // same as Settings > Tips > Show all tips again: every tip becomes new again and shows as you move around the app
+    try{localStorage.removeItem('leeside_tipsSeen');localStorage.setItem('leeside_showTips','1');}catch(_){}
+    Object.keys(_tipGroupShown).forEach(k=>{_tipGroupShown[k]=false;});_tipHide();
+  });
   b.querySelector('[data-tipok]').addEventListener('click',e=>{e.stopPropagation();_tipMarkSeen(id);_tipHide();_tipsRecheck();});
   if(!TIPS[id].floating){ // (a floating tip's own action - the long press - marks it seen where it happens)
     el._tipClick=()=>{_tipMarkSeen(id);_tipHide();}; // using the thing it points at counts as having learned it (the tap itself still works)
@@ -10911,7 +10922,13 @@ function _tipsRecheck(){
   if(!_tipsOn()||_tipEl||_tipTimer)return;
   const wm=document.getElementById('appWordmark');if(wm&&!_tipCandidates.guide)_tipCandidates.guide=[wm]; // the logo is always there; its tip comes last, after any tip about what is on this screen
   const mb=document.getElementById('siteMapViewBtn');if(mb&&!_tipCandidates.siteMapBtn)_tipCandidates.siteMapBtn=[mb];
-  const rank=k=>k==='guide'?2:k==='siteMapBtn'?1:0; // the logo and the Sites map button are always there, so their tips wait behind tips about what is on this screen
+  const igcs=Array.from(document.querySelectorAll('.fc-igc-chip'));if(igcs.length)_tipCandidates.igcPill=igcs;
+  if(_chartHasTouch){ // swiping and pulling are touch things; on a PC they mean nothing
+    const ce=document.getElementById('content'),sl=document.getElementById('siteNotesCardList');
+    if(ce&&!_tipCandidates.swipeTabs)_tipCandidates.swipeTabs=[ce];
+    if(sl&&!_tipCandidates.pullSites)_tipCandidates.pullSites=[sl];
+  }
+  const rank=k=>k==='guide'?4:k==='swipeTabs'?3:k==='pullSites'?2:k==='siteMapBtn'?1:0; // tips about what is on this screen come first, then the always-there ones (at most one of those per screen visit)
   const id=Object.keys(_tipCandidates).sort((x,y)=>rank(x)-rank(y)).find(k=>!_tipsSeen().includes(k)&&!(TIPS[k].group&&_tipGroupShown[TIPS[k].group])&&_tipFirstUsable(k));
   if(id)offerTip(id,_tipFirstUsable(id));
 }
@@ -14468,6 +14485,7 @@ function wire(){
         spinner.classList.add('spinning');
         indicator.style.top='14px';
         indicator.style.opacity=1;
+        _tipMarkSeen('pullSites');if(_tipId==='pullSites')_tipHide(); // pulling is what that tip teaches
         renderSiteNotesCardList(true).finally(()=>{
           spinner.classList.remove('spinning');
           indicator.style.opacity=0;
@@ -14657,6 +14675,7 @@ function wire(){
       const curIdx=TABS_ORDER.indexOf(currentTab);
       if(curIdx===-1)return; // e.g. Stats - not part of the swipe set, and its chart has its own pinch/pan zoom that this would otherwise fight
       const next=((curIdx+(dx<0?1:-1))+TABS_ORDER.length)%TABS_ORDER.length;
+      _tipMarkSeen('swipeTabs');if(_tipId==='swipeTabs')_tipHide(); // swiping is what that tip teaches
       showTab(TABS_ORDER[next]);
     }
   },{passive:true});
