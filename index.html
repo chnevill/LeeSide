@@ -1542,7 +1542,7 @@ const DRIVE_FILE='uplift-logbook.json';
 // actually waiting - which only happens when CACHE (or anything else in sw.js) changes.
 // Skip the CACHE bump and the app still eventually shows new content, but only after
 // two full closes-and-reopens, not seamlessly at a safe moment like it's designed to.
-const APP_VERSION='v833';
+const APP_VERSION='v834';
 const STORE='uplift_v2';
 const DEFAULT_FLIGHT_TYPES=['Sledder','Soaring','Thermal','XC','Triangle','Comp','Vol-biv','SIV','Acro'];
 const GEAR_CATS=[{id:'wing',icon:'🪂',label:'Wing'},{id:'harness',icon:'🦺',label:'Harness'},{id:'reserve',icon:'🛟',label:'Reserve'}];
@@ -10915,8 +10915,8 @@ function _tipShow(id,el){
   if(_tipEl||!_tipsOn()||_tipsSeen().includes(id)||!_tipTargetUsable(el,_tipMode(id))||(TIPS[id].group&&_tipGroupShown[TIPS[id].group]))return;
   const b=document.createElement('div');
   b.setAttribute('role','status');
-  b.style.cssText='position:fixed;z-index:5000;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;background:var(--surface);color:var(--text);border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:leesideTipGlow 2.2s ease-in-out infinite;display:none';
-  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:var(--surface);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div><div style="position:relative;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px"><button type="button" data-tiprestart style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Restart tips</button><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer">Got it</button></div>`;
+  b.style.cssText='position:fixed;z-index:5000;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;background:linear-gradient(var(--surface),var(--surface)),var(--bg2);color:var(--text);border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:leesideTipGlow 2.2s ease-in-out infinite;display:none';
+  b.innerHTML=`<span data-tiparrow style="position:absolute;width:10px;height:10px;background:linear-gradient(var(--surface),var(--surface)),var(--bg2);border:solid var(--gold);transform:rotate(45deg)"></span><div style="position:relative">💡 ${TIPS[id].text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div><div style="position:relative;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px"><button type="button" data-tiprestart style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Restart tips</button><button type="button" data-tipoff style="background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;cursor:pointer">Turn off tips</button><button type="button" data-tipok style="background:var(--gold);color:#000;border:0;border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer">Got it</button></div>`;
   document.body.appendChild(b);
   _tipEl=b;_tipId=id;_tipTarget=el;
   if(TIPS[id].group)_tipGroupShown[TIPS[id].group]=true;
